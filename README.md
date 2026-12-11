@@ -37,6 +37,9 @@ python -m pytest tests -q                # about 1.5 minutes
 
 ## Train and predict
 
+Early stopping looks only at a 10% stopping set carved out of the training part;
+the validation set is only predicted (docs/decisions.md D10).
+
 ```bash
 # validation predictions on the required split (20% of the training file, stratified by label)
 python -m mirtar.train --model m1_features_gbm
@@ -46,6 +49,10 @@ python -m mirtar.train --model m3_complementarity_cnn --seeds 0 1 2 --oof 5 --sa
 
 # stricter split: validation miRNA families (seed 2-8) never appear in training
 python -m mirtar.train --model m1_features_gbm --split group
+
+# do the models gain from recognising target sites? (docs/decisions.md D11)
+python -m mirtar.train --model m1_features_gbm --oof 5 --cv split site
+python -m mirtar.site_check --models m1_features_gbm m3_complementarity_cnn
 
 # combine models (needs --oof predictions of each)
 python -m mirtar.ensemble --models m1_features_gbm m2_cross_attention m3_complementarity_cnn

@@ -55,11 +55,36 @@ Nothing in the repository downloads the test file except
 `scripts/download_data.py --test`. It will be run after models, thresholds and
 ensemble weights are committed; the commit hash will be recorded here.
 
+## D10. Early stopping on an inner stopping set, never on validation
+Until now M1 (LightGBM), M2, M3 and the example CNN stopped training at the round
+with the lowest loss on the validation set, the same set their scores are
+reported on, so those scores were mildly optimistic, and the out-of-fold models
+(and therefore the ensemble weights) reused a number of rounds chosen with
+validation labels. Now 10% of the training part is set aside as a stopping set
+(`splits.early_stopping_split`, made like the outer split: stratified by label,
+or by seed family for `group`). The model is fitted on the other 90% and
+stopped on that 10%; the validation set is only predicted, once, at the end.
+Models without early stopping (seed rule, k-mer models) still use the whole
+training part. Given up: the final models see 10% fewer pairs. No refit on the
+whole training part, to keep the run time and the protocol simple.
+
+## D11. Site-grouped cross-validation (rule fixed before running)
+The same 50-nt site occurs in many rows, as a positive for one miRNA and a
+negative for others (found by Vasilis in miRNA-target-pairs PR 4: 75% of the
+training rows and 75% of the validation rows share their site with a training
+row). A model that recognises sites could score well on our random validation
+set and worse on the official test set (chromosome 1 sites). Our `group` split
+does not catch this, because it groups by miRNA family, not by site.
+Check: 5-fold out-of-fold predictions inside the training part with the usual
+folds and with site-grouped folds (similar sites on one side, the rule and code
+of Vasilis' `src/grouped_cv.py`, copied into `mirtar/sites.py`).
+**Rule, written before any number was seen:** a model gains from site
+memorisation if its mean site-grouped ROC-AUC is more than 0.02 below its mean
+ROC-AUC with the usual folds. As a report only, the validation rows are also
+split into "site in training part" and "new site" (`mirtar.site_check`).
+
 ## Open questions for the team
 - M2 underfits (experiments E5). Keep it as a documented weaker model, try a
   learning-rate schedule / longer training on ARIS, or replace it?
-- Early stopping uses the validation set, as in the example. Validation scores of
-  the neural models are therefore mildly optimistic. Accept, or carve an inner
-  early-stopping set out of the training part?
 - Add RNA duplex energy (ViennaRNA) to M1? Needs an extra dependency.
 - Pretrained RNA language model embeddings as a fourth model (stretch goal).

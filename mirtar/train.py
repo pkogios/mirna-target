@@ -3,12 +3,19 @@
     python -m mirtar.train --model m1_features_gbm                 # required 20% stratified split
     python -m mirtar.train --model m3_complementarity_cnn --split group --seeds 0 1 2
     python -m mirtar.train --model m1_features_gbm --oof 5 --save  # also out-of-fold predictions + saved model
+    python -m mirtar.train --model m3_complementarity_cnn --oof 5 --cv split site   # also site-grouped folds
+
+Early stopping (M1, neural models) looks only at a stopping set of 10% carved out of
+the training part (``splits.early_stopping_split``). The validation set is used for
+nothing but the predictions written at the end.
 
 Outputs (under results/<split>/):
     validation_answers.csv, validation_metadata.csv        reference labels and grouping columns
     oof_answers.csv                                        labels of the training part (for stacking)
     predictions/<model>/seed<k>/validation_predictions.csv
-    predictions/<model>/seed<k>/oof_predictions.csv        with --oof
+    predictions/<model>/seed<k>/oof_predictions.csv        with --oof (folds of the split)
+    predictions/<model>/seed<k>/oof_predictions_site.csv   with --oof --cv site (site-grouped folds)
+    predictions/<model>/seed<k>/oof_folds.csv              ROC-AUC / PR-AUC of every out-of-fold fold
     predictions/<model>/seed<k>/run.json                   settings, selected rounds, time
 Saved models go to artifacts/<split>/ (not in git).
 
@@ -24,14 +31,15 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import roc_auc_score
+from sklearn.metrics import average_precision_score, roc_auc_score
 
 from .data import DATA_DIR, load_train
 from .features import site_type
 from .models import build_model, load_config
-from .splits import SPLITS, cross_validation_folds, split_train_validation
+from .splits import CV_SCHEMES, SPLITS, cross_validation_folds, early_stopping_split, split_train_validation
 
 ROOT = Path(__file__).resolve().parents[1]
+EARLY_STOPPING_KINDS = ("neural", "FeatureGBM")   # model kinds whose fit stops early on a held-out set
 
 
 def write_predictions(path: Path, table: pd.DataFrame, probabilities: np.ndarray) -> None:
@@ -57,6 +65,8 @@ def main(argv=None) -> None:
     parser.add_argument("--split", default="stratified", choices=SPLITS)
     parser.add_argument("--seeds", type=int, nargs="+", default=[0], help="model seeds (the data split is fixed)")
     parser.add_argument("--oof", type=int, default=0, metavar="K", help="also write K-fold out-of-fold predictions for the training part")
+    parser.add_argument("--cv", nargs="+", default=["split"], choices=CV_SCHEMES,
+                        help="fold schemes for --oof: 'split' (folds of the split) and/or 'site' (similar sites kept together)")
     parser.add_argument("--save", action="store_true", help="save the fitted model to artifacts/")
     parser.add_argument("--data-dir", default=DATA_DIR)
     parser.add_argument("--results-dir", default=ROOT / "results")
@@ -74,30 +84,45 @@ def main(argv=None) -> None:
     train, validation = split_train_validation(table, args.split)
     out = Path(args.results_dir) / args.split
     write_references(out, train, validation)
-    print(f"{args.model} | split={args.split} | train={len(train)} validation={len(validation)}")
+    early_stopping = config[args.model]["kind"] in EARLY_STOPPING_KINDS
+    fit_part, stop_part = early_stopping_split(train, args.split) if early_stopping else (train, None)
+    print(f"{args.model} | split={args.split} | train={len(train)} (fit={len(fit_part)}, "
+          f"stop={0 if stop_part is None else len(stop_part)}) validation={len(validation)}")
 
     for seed in args.seeds:
         run_dir = out / "predictions" / args.model / f"seed{seed}"
         started = time.time()
-        model = build_model(args.model, seed=seed, config=config).fit(train, validation)
+        model = build_model(args.model, seed=seed, config=config).fit(fit_part, stop_part)
         probabilities = model.predict_proba(validation)
         write_predictions(run_dir / "validation_predictions.csv", validation, probabilities)
         auc = roc_auc_score(validation["label"], probabilities)
         print(f"seed {seed}: rounds={model.best_rounds} validation ROC-AUC={auc:.4f} ({time.time() - started:.0f}s)")
         run = {"model": args.model, "split": args.split, "seed": seed, "settings": config[args.model],
                "best_rounds": model.best_rounds, "n_train": len(train), "n_validation": len(validation),
+               "early_stopping_on": "inner stopping set" if early_stopping else None,
+               "n_fit": len(fit_part), "n_stop": 0 if stop_part is None else len(stop_part),
                "fit_seconds": round(time.time() - started, 1), "history": getattr(model, "history", [])}
 
         if args.oof:
-            oof = np.full(len(train), np.nan)
-            for fold, (fit_rows, held_rows) in enumerate(cross_validation_folds(train, args.split, args.oof)):
-                fold_model = build_model(args.model, seed=seed, rounds=model.best_rounds, config=config, **(
-                    {"verbose": False} if config[args.model]["kind"] == "neural" else {}))
-                fold_model.fit(train.iloc[fit_rows])
-                oof[held_rows] = fold_model.predict_proba(train.iloc[held_rows])
-                print(f"  fold {fold}: ROC-AUC={roc_auc_score(train['label'].iloc[held_rows], oof[held_rows]):.4f}", flush=True)
-            write_predictions(run_dir / "oof_predictions.csv", train, oof)
+            fold_rows = []
+            for cv in args.cv:
+                oof = np.full(len(train), np.nan)
+                folds = cross_validation_folds(train, args.split, args.oof, cv=cv)
+                for fold, (fit_rows, held_rows) in enumerate(folds):
+                    fold_model = build_model(args.model, seed=seed, rounds=model.best_rounds, config=config, **(
+                        {"verbose": False} if config[args.model]["kind"] == "neural" else {}))
+                    fold_model.fit(train.iloc[fit_rows])
+                    oof[held_rows] = fold_model.predict_proba(train.iloc[held_rows])
+                    held_labels = train["label"].iloc[held_rows]
+                    fold_rows.append({"cv": cv, "fold": fold, "n_held": len(held_rows),
+                                      "roc_auc": roc_auc_score(held_labels, oof[held_rows]),
+                                      "pr_auc": average_precision_score(held_labels, oof[held_rows])})
+                    print(f"  cv={cv} fold {fold}: ROC-AUC={fold_rows[-1]['roc_auc']:.4f}", flush=True)
+                name = "oof_predictions.csv" if cv == "split" else f"oof_predictions_{cv}.csv"
+                write_predictions(run_dir / name, train, oof)
+            pd.DataFrame(fold_rows).to_csv(run_dir / "oof_folds.csv", index=False)
             run["oof_folds"] = args.oof
+            run["oof_cv"] = list(args.cv)
 
         if args.save:
             artifact = ROOT / "artifacts" / args.split / f"{args.model}_seed{seed}.pkl"

@@ -12,6 +12,13 @@ mkdir -p logs
 T="--threads 4"
 train() { $PYTHON -m mirtar.train "$@"; }
 
+# reference models of E1 and E2 (seconds each)
+for split in stratified group; do
+  for model in seed_rule kmer_logistic mirna_only target_only; do
+    train --model $model --split $split > logs/${model}_${split}.log 2>&1
+  done
+done
+
 # fast models first (seconds each)
 train --model m1_features_gbm --oof 5 --cv split site            > logs/m1_stratified.log 2>&1
 train --model m1_features_gbm --split group --oof 5               > logs/m1_group.log 2>&1
@@ -23,10 +30,10 @@ train --model m1_composition_only                                 > logs/m1_comp
 train --model m3_complementarity_cnn --oof 5 --cv split site $T   > logs/m3_stratified.log 2>&1 &
 train --model m3_complementarity_cnn --split group --oof 5 $T     > logs/m3_group.log 2>&1 &
 train --model m2_cross_attention $T                               > logs/m2_stratified.log 2>&1 &
-wait
+for job in $(jobs -p); do wait "$job" || { echo "a background fit failed, see logs/" >&2; exit 1; }; done
 train --model example_cnn $T                                      > logs/example_stratified.log 2>&1 &
 train --model example_cnn --split group $T                        > logs/example_group.log 2>&1 &
-wait
+for job in $(jobs -p); do wait "$job" || { echo "a background fit failed, see logs/" >&2; exit 1; }; done
 
 # ensembles of M1 and M3 on new out-of-fold predictions
 $PYTHON -m mirtar.ensemble --models m1_features_gbm m3_complementarity_cnn --suffix _m1m3 > logs/ensemble_stratified.log 2>&1

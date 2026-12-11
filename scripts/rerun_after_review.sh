@@ -30,7 +30,7 @@ done
 train --model m1_composition_only --oof 5 --cv split site                > logs/m1_comp_stratified.log 2>&1
 train --model m1_composition_only --split group --oof 5                  > logs/m1_comp_group.log 2>&1
 
-wait
+for job in $(jobs -p); do wait "$job" || { echo "a background M3 fit failed, see logs/m3_seed*.log" >&2; exit 1; }; done
 for s in 1 2; do   # merge the extra M3 seeds
   [[ -d results_seed_tmp$s ]] || continue
   cp -r results_seed_tmp$s/stratified/predictions/m3_complementarity_cnn/seed$s results/stratified/predictions/m3_complementarity_cnn/
@@ -39,5 +39,6 @@ done
 
 $PYTHON -m mirtar.ensemble --models m1_features_gbm m3_complementarity_cnn --suffix _m1m3 > logs/ensemble_stratified.log 2>&1
 $PYTHON -m mirtar.ensemble --models m1_features_gbm m3_complementarity_cnn --split group --suffix _m1m3 > logs/ensemble_group.log 2>&1
-$PYTHON -m mirtar.site_check --models m1_features_gbm m3_complementarity_cnn --combine m1_features_gbm m3_complementarity_cnn > logs/site_check.log 2>&1
+$PYTHON -m mirtar.site_check --models m1_features_gbm m3_complementarity_cnn m2_cross_attention example_cnn ensemble_mean_m1m3 \
+    --combine m1_features_gbm m3_complementarity_cnn > logs/site_check.log 2>&1
 echo done

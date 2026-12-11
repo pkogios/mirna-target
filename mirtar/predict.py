@@ -10,7 +10,7 @@
         --data some_pairs.tsv.gz --prefix test --out predictions.csv --answers-out answers.csv
 
 The input needs the columns noncodingRNA and gene (tab separated, optionally
-gzipped). A label column is never used for predicting; with --answers-out it is copied to
+gzipped). A label column is never used for predicting; with --only-ids only the listed rows are predicted; with --answers-out it is copied to
 sample_id,label so that the file can go to the evaluator. Several --model files are averaged.
 Output: sample_id,probability with sample_id = <prefix>_<row number>.
 """
@@ -43,9 +43,13 @@ def main(argv=None) -> None:
     parser.add_argument("--prefix", required=True, help="sample_id prefix, e.g. train or test")
     parser.add_argument("--out", required=True)
     parser.add_argument("--answers-out", help="also write sample_id,label (needs a label column in the input)")
+    parser.add_argument("--only-ids", help="CSV with a sample_id column; predict only those rows "
+                                           "(e.g. results/stratified/validation_answers.csv, to score the validation rows of the training file)")
     args = parser.parse_args(argv)
 
     table = read_inputs(args.data, args.prefix, with_label=bool(args.answers_out))
+    if args.only_ids:
+        table = table[table["sample_id"].isin(set(pd.read_csv(args.only_ids, dtype={"sample_id": str})["sample_id"]))]
     probabilities = []
     for path in args.model:
         with open(path, "rb") as handle:  # only load model files you created yourself

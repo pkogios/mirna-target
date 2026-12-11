@@ -170,6 +170,7 @@ def test_combination_fold_table_scores_each_model_and_the_mean():
     assert set(mean_rows["fold"]) == {0, 1}
     assert (table[table["model"] == "a"]["roc_auc"] == 1.0).all()
     assert (table[table["model"] == "b"]["roc_auc"] == 0.75).all()   # 3 of the 4 positive-negative pairs in order
+    assert (mean_rows["roc_auc"] == 1.0).all()                       # mean = .35 .65 .2 .8 per fold: perfectly ordered
 
 
 def test_read_oof_refuses_mismatched_folds(tmp_path):

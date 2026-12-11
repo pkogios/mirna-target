@@ -64,7 +64,7 @@ def combination_fold_table(oof: dict[str, dict[str, pd.Series]], labels: pd.Seri
 
     ``oof[cv][model]`` are out-of-fold probabilities (index = training rows in order) and ``folds[cv]``
     the fold that held out each row, as stored next to the predictions. The mean has no fitted weight;
-    this is how the main model is chosen without validation labels.
+    this re-checks the main model without validation labels (it was suggested by validation scores, see decisions.md D13).
     """
     rows = []
     for cv, by_model in oof.items():

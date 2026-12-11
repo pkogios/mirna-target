@@ -66,7 +66,8 @@ def test_splits_are_reproducible_and_disjoint():
     assert not set(splits.seed_family(train["mirna"])) & set(splits.seed_family(validation["mirna"]))
 
 
-def test_stratified_split_equals_the_example_notebook():
+def test_stratified_split_follows_the_rule_of_the_example_notebook():
+    """The rule is `groupby('label').sample(frac=0.20, random_state=42)`; this test mirrors it, it does not read the notebook."""
     table = synthetic_pairs(400)
     expected = table.groupby("label").sample(frac=0.20, random_state=42)
     _, validation = splits.split_train_validation(table, "stratified")
@@ -128,6 +129,9 @@ def test_six_mer_sites_are_found_at_both_ends_of_the_target(site, start, flank, 
     target = ("G" * start + site + flank + "G" * 50)[:50]
     assert target[start:start + 6] == site
     assert site_type(MIRNA, target) == expected
+    counts = pair_features(MIRNA, target)  # the features count the same sites, not only the label
+    key = {"6mer": "site_6mer", "offset-6mer": "site_offset_6mer", "7mer-A1": "site_7mer_a1"}[expected]
+    assert counts[key] >= 1
 
 
 def test_feature_groups_can_be_dropped():

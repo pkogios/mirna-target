@@ -134,6 +134,19 @@ def test_duplicated_metadata_ids_are_rejected(tmp_path):
         me.load_metadata(tmp_path / "m.csv", np.array(["a", "b"]))
 
 
+def test_bad_thresholds_names_and_clusters_exit_with_code_2(tmp_path, data):
+    labels, probabilities = data
+    predictions, answers = write(tmp_path, labels, probabilities, "p")
+    base = ["--answers", str(answers), "--n-boot", "5"]
+    assert main(["evaluate", "--predictions", str(predictions), "--threshold", "nan", *base]) == 2
+    assert main(["evaluate", "--predictions", str(predictions), "--threshold", "1.5", *base]) == 2
+    assert main(["compare", "--predictions", f"m={predictions}", f"m={predictions}", *base]) == 2
+    metadata = tmp_path / "meta.csv"
+    pd.DataFrame({"sample_id": [f"s_{i}" for i in range(len(labels))], "one": 1}).to_csv(metadata, index=False)
+    assert main(["compare", "--predictions", f"m={predictions}", f"n={predictions}", *base,
+                 "--metadata", str(metadata), "--cluster-by", "one"]) == 2   # a single cluster
+
+
 def test_threshold_is_never_selected_on_test_samples(tmp_path, data):
     labels, probabilities = data
     ids = [f"test_{i}" for i in range(len(labels))]

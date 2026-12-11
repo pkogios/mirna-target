@@ -12,9 +12,9 @@ combination of them, and an evaluation package that is independent of all of the
 | | Model | Idea |
 |---|---|---|
 | M1 | `m1_features_gbm` | 72 hand-made biological features (seed matches, canonical site types, pairing beyond the seed, composition) + gradient boosting. Interpretable. |
-| M2 | `m2_cross_attention` | miRNA and target attend to each other; attention is biased by a learned score per base-pair type. |
+| M2 | `m2_cross_attention` | miRNA and target attend to each other; the attention is biased by a small convolution over the grid of pair types, and the pairing is also added to the attended values. |
 | M3 | `m3_complementarity_cnn` | Residual CNN on a grid of pair types (G:C, A:U, G:U wobble, mismatch) in the antiparallel orientation, plus a miRNA-position channel. |
-| **Main** | `ensemble_mean_m1m3` | Plain average of the M1 and M3 probabilities. Chosen with cross-validation inside the training part (docs/experiments.md E8) and named here before any test run. M1, M2 and M3 alone are kept as references. |
+| **Main** | `ensemble_mean_m1m3` | Plain average of the M1 and M3 probabilities. Suggested by validation scores, then re-checked with cross-validation inside the training part (docs/experiments.md E8, decisions D13), and named here before any test run. M1, M2 and M3 alone are kept as references. |
 
 A logistic-regression stack of M1 and M3 (`ensemble_stack_m1m3`) is reported too; it is not better than the average.
 
@@ -66,10 +66,12 @@ python -m mirtar.ensemble --models m1_features_gbm m3_complementarity_cnn --suff
 # --answers-out copies the label column to sample_id,label for the evaluator (if the file has one).
 python -m mirtar.train --model m1_features_gbm --save
 python -m mirtar.train --model m3_complementarity_cnn --save
+# --only-ids keeps the validation rows: scoring the whole training file would mostly score the fitting rows
 python -m mirtar.predict --model artifacts/stratified/m1_features_gbm_seed0.pkl \
     artifacts/stratified/m3_complementarity_cnn_seed0.pkl \
-    --data data/AGO2_CLASH_Hejret2023_train.tsv.gz --prefix train --out predictions.csv --answers-out answers.csv
-python -m mirna_eval evaluate --predictions predictions.csv --answers answers.csv --threshold 0.5
+    --data data/AGO2_CLASH_Hejret2023_train.tsv.gz --prefix train --only-ids results/stratified/validation_answers.csv \
+    --out predictions.csv --answers-out answers.csv
+python -m mirna_eval evaluate --predictions predictions.csv --answers answers.csv --threshold 0.5   # ROC-AUC 0.8725
 ```
 
 Model names and hyperparameters live in [`configs/models.yaml`](configs/models.yaml).
@@ -122,8 +124,9 @@ Metrics:
 
 ROC-AUC and average precision are the headline numbers: they do not depend on a threshold, and the
 classes are balanced (50.2% positive), so they are not distorted by class frequency. The thresholded
-metrics use a threshold chosen on validation data, so they are slightly optimistic; it is reused
-unchanged on the test set. (The shared group repository uses the fixed threshold 0.5 instead.)
+metrics in the validation reports use a threshold chosen on validation data (`threshold.json`), so
+they are slightly optimistic. For the final test the threshold is fixed at 0.5 (as in the shared
+group repository); nothing is chosen on the test set.
 
 ## Test set policy
 

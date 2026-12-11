@@ -84,6 +84,8 @@ def main(argv=None) -> None:
         torch.set_num_threads(args.threads)
     config = load_config()
     table = load_train(args.data_dir)
+    if args.limit and Path(args.results_dir).resolve() == (ROOT / "results").resolve():
+        parser.error("--limit is a smoke test: give --results-dir so that results/ is not overwritten")
     if args.limit:
         table = table.groupby("label").head(args.limit // 2)
     train, validation = split_train_validation(table, args.split)

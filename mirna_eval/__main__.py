@@ -20,10 +20,17 @@ from . import (
 from .metrics import HIGHER_IS_BETTER, calibration_table
 
 
+def _valid_threshold(value) -> float:
+    value = float(value)
+    if not 0.0 <= value <= 1.0:  # also false for nan
+        raise EvaluationInputError(f"threshold must be a number between 0 and 1, got {value}")
+    return value
+
+
 def _threshold(args) -> float:
     if getattr(args, "threshold_file", None):
-        return float(json.loads(Path(args.threshold_file).read_text())["threshold"])
-    return args.threshold
+        return _valid_threshold(json.loads(Path(args.threshold_file).read_text())["threshold"])
+    return _valid_threshold(args.threshold)
 
 
 def _load(predictions_path, answers):
@@ -98,12 +105,14 @@ def compare(args) -> None:
         if "=" not in item:
             raise EvaluationInputError(f"Expected name=path, got: {item}")
         name, path = item.split("=", 1)
+        if name in models:
+            raise EvaluationInputError(f"model name '{name}' is given twice")
         ids, labels, models[name] = _load(path, answers)
     clusters = _clusters(args, ids)
 
     def threshold_of(name):
         value = thresholds.get(name, args.threshold)
-        return float(json.loads(Path(value).read_text())["threshold"]) if str(value).endswith(".json") else float(value)
+        return _valid_threshold(json.loads(Path(value).read_text())["threshold"] if str(value).endswith(".json") else value)
 
     rows = []
     for name, probabilities in models.items():
@@ -198,7 +207,7 @@ def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     try:
         args.run(args)
-    except EvaluationInputError as error:
+    except (EvaluationInputError, ValueError) as error:  # EvaluationInputError is a ValueError; bootstrap errors too
         print(f"Input error: {error}", file=sys.stderr)
         return 2
     return 0

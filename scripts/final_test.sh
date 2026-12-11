@@ -2,8 +2,11 @@
 # THE SINGLE FINAL TEST EVALUATION. Do not run this before the models are frozen.
 #
 # Preconditions (docs/decisions.md D9): all models, the main-model choice (mean of M1 and M3) and
-# the threshold (0.5) are committed; the commit hash is written into docs/decisions.md; both group
-# members agree. The test file is downloaded by hand with `python scripts/download_data.py --test`.
+# the threshold (0.5, fixed; threshold.json is only for validation reports) are committed; the
+# sha256 of the saved models is committed in docs/frozen_models.sha256, made at freeze time with
+#     sha256sum artifacts/stratified/m1_features_gbm_seed0.pkl artifacts/stratified/m3_complementarity_cnn_seed0.pkl \
+#         > docs/frozen_models.sha256
+# both group members agree. The test file is downloaded by hand with `python scripts/download_data.py --test`.
 #
 #   bash scripts/final_test.sh --i-know-this-is-the-single-final-run data/AGO2_CLASH_Hejret2023_test.tsv.gz
 #
@@ -17,6 +20,11 @@ TEST=$2
 PYTHON=${PYTHON:-python}
 A=artifacts/stratified
 OUT=results/test
+[[ -f docs/frozen_models.sha256 ]] || { echo "docs/frozen_models.sha256 is missing: freeze the models first" >&2; exit 1; }
+sha256sum -c docs/frozen_models.sha256 || { echo "the saved models are not the frozen ones" >&2; exit 1; }
+git diff --quiet && git diff --cached --quiet || { echo "uncommitted changes: run from the frozen commit" >&2; exit 1; }
+[[ ! -e $OUT ]] || { echo "$OUT exists: the test is run once, never over an old result" >&2; exit 1; }
+echo "test file sha256: $(sha256sum "$TEST" | cut -d' ' -f1)  commit: $(git rev-parse HEAD)  (write both into docs/decisions.md D9)"
 mkdir -p "$OUT"
 $PYTHON -m mirtar.predict --model $A/m1_features_gbm_seed0.pkl $A/m3_complementarity_cnn_seed0.pkl \
     --data "$TEST" --prefix test --out $OUT/main_predictions.csv --answers-out $OUT/answers.csv

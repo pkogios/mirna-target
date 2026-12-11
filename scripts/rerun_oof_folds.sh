@@ -14,7 +14,7 @@ train --model m1_features_gbm --split group --oof 5 --save          > logs/oof_m
 train --model m3_complementarity_cnn --oof 5 --cv split --save --threads 4 > logs/oof_m3_stratified_split.log 2>&1 &
 train --model m3_complementarity_cnn --oof 5 --cv site --threads 4 --results-dir results_site_tmp > logs/oof_m3_stratified_site.log 2>&1 &
 train --model m3_complementarity_cnn --split group --oof 5 --save --threads 4 > logs/oof_m3_group.log 2>&1 &
-wait
+for job in $(jobs -p); do wait "$job" || { echo "a background fit failed, see logs/" >&2; exit 1; }; done
 
 # the two fold schemes of M3 ran as two processes (to halve the wall time): merge the site part
 $PYTHON - <<'PY'

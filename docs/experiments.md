@@ -53,23 +53,24 @@ test set (new chromosome-1 sites). E8 checks whether our models do.
 | `seed_rule` (best seed complementarity, nothing learned) | 0.738 [0.710, 0.766] | 0.759 [0.700, 0.804] |
 | `example_cnn` (course example network, our re-implementation) | 0.801 [0.779, 0.824] | 0.754 [0.709, 0.785] |
 
-Only 22% of training positives contain a canonical 6-mer seed match (1.3% of
-negatives; measured on the training part with the current code: 22.3% and 1.3%), which is why the seed rule is precise but misses most positives.
+Only 22% of training positives contain a canonical 6-mer seed match (1.4% of
+negatives; measured on the training part with the current code: 22.3% and 1.4%), which is why the seed rule is precise but misses most positives.
 
 ## E3. M1: features + gradient boosting
 
 | Variant | stratified | group |
 |---|---|---|
-| `m1_features_gbm` (all features) | 0.868 [0.848, 0.884] | 0.848 [0.804, 0.883] |
+| `m1_features_gbm` (all features) | 0.867 [0.848, 0.884] | 0.848 [0.804, 0.883] |
 | `m1_without_seed_and_site` (drops the `seed_` and `site_` groups) | 0.866 [0.846, 0.882] | 0.846 [0.803, 0.880] |
 | `m1_composition_only` | 0.711 [0.681, 0.737] | 0.700 [0.655, 0.733] |
 
-- Dropping the seed and site features changes nothing (0.868 against 0.866).
+- Dropping the seed and site features changes nothing (0.867 against 0.866). The ablation also differs in a setting: the full M1 has `reg_lambda: 1.0`, the ablations the LightGBM default.
   This is **not** a seed-free model: the `ext_` features (pairing beyond the seed,
   measured along the best seed register) and the `glob_` features that mention
   the seed register stay in. What the ablation shows is that the `glob_`
-  features (longest Watson-Crick stretch anywhere, best diagonal) are enough to
-  reach the same score; it does not show that seed matches are unimportant.
+  features (longest Watson-Crick stretch anywhere, best diagonal) together with
+  `ext_` and composition are enough to reach the same score. It does not isolate the
+  `glob_` features and does not show that seed matches are unimportant.
   SHAP per feature group of the final M1 (`results/stratified/interpretation/`,
   descriptive only): glob 1.70, comp 0.58, seed 0.34, ext 0.16, site 0.12; top
   feature `glob_longest_wc_run`.
@@ -93,8 +94,8 @@ negatives; measured on the training part with the current code: 22.3% and 1.3%),
 | `m3_complementarity_cnn` | 0.860 [0.837, 0.879] | 0.837 [0.793, 0.876] |
 
 Early stopping on the inner set picked epoch 4 (stratified). 5-fold out-of-fold
-ROC-AUC on the training part: 0.855-0.868 (usual folds). M3 loses more than M1
-on unseen miRNA families (0.837 against 0.848 on `group`).
+ROC-AUC on the training part: 0.855-0.868 (usual folds). On `group` M3 reaches
+0.837 and M1 0.848, which is within their intervals.
 Input-gradient saliency of the final M3 follows diagonals of the pair grid;
 averaged over validation positives it peaks at miRNA positions 6-7 (1.55-1.57
 times uniform; seed positions 2-8 average 1.36), although the network was given the position of each miRNA nucleotide
@@ -103,9 +104,11 @@ of what the model "knows". Regenerate with `python -m mirtar.interpret`.
 
 ## E5. M2: cross-attention (weaker than expected)
 
-`m2_cross_attention`: 0.755 [0.725, 0.780] (stratified). It *underfits*
-(training loss stays far above M3's), so the problem is optimisation of this
-architecture on 6,512 examples, not overfitting. Two redesigns of how pairing
+`m2_cross_attention`: 0.755 [0.725, 0.780] (stratified). It fits poorly (its
+training loss stays far above M3's) and generalises poorly to unseen sites: the
+loss on the stopping set is lowest at epoch 10 and rises afterwards while the
+training loss still falls. We did not find out why (optimisation, capacity and
+early overfitting are all possible). Two redesigns of how pairing
 information enters the attention (a learned bias per pair type, a convolutional
 bias, pairing added to the attended values) did not help; their variants are
 within each other's intervals and their result files were removed (see History).
@@ -123,13 +126,14 @@ question in `decisions.md`.
 Paired comparisons of the mean of M1 and M3 with the others, resampling whole
 miRNAs (`mirna_eval compare --cluster-by mirna`, 1,000 draws,
 `results/<split>/comparison/paired_tests.csv`). They are descriptive: the main
-model was named after seeing validation scores (D13), and 40 comparisons are
-printed without a correction for that.
+model was named after seeing validation scores (D13), and 44 (stratified) and
+36 (group) p-values (each other model, 4 metrics) are printed with no correction.
+The smallest possible p-value with 1,000 draws is 0.002, so "p = 0.002" means p <= 0.002.
 
 | mean of M1 and M3 minus | stratified | group |
 |---|---|---|
 | M1 | +0.005 [-0.001, 0.010], p = 0.09 | +0.005 [-0.003, 0.014], p = 0.18 |
-| M3 | +0.013 [0.008, 0.019], p = 0.002 | +0.016 [0.007, 0.023], p = 0.002 |
+| M3 | +0.013 [0.008, 0.019], p <= 0.002 | +0.016 [0.007, 0.023], p <= 0.002 |
 | stack of M1 and M3 | -0.0003 [-0.001, 0.0005], p = 0.42 | -0.0001 [-0.003, 0.003], p = 0.97 |
 
 - Honest reading: on validation the mean is clearly better than M3, but its
@@ -155,7 +159,7 @@ positions where a 7-nt seed match fits inside the 50-nt target (before: 43),
 and the 46 positions where a 6-nt match (positions 2-7 or 3-8) fits. A match
 at the very end of the target was missed before. This changes the features of a few
 rows only; the validation ROC-AUC of M1 did not move beyond the seed noise
-(0.868 after D10, 0.868 now) and neither did that of the main model
+(0.868 after D10, 0.867 now) and neither did that of the main model
 (0.873 and 0.873). The `site_type` of a few validation rows changed. M3 and M2
 do not use these features and were not run again for D12.
 
@@ -163,7 +167,7 @@ Validation ROC-AUC, stratified: before D10 -> after D10 -> now (after D12).
 
 | Model | before D10 | after D10 | now | group: before D10 -> now |
 |---|---|---|---|---|
-| M1 `m1_features_gbm` | 0.867 | 0.868 | 0.868 | 0.850 -> 0.848 |
+| M1 `m1_features_gbm` | 0.867 | 0.868 | 0.867 | 0.850 -> 0.848 |
 | M3 `m3_complementarity_cnn` | 0.871 | 0.860 | 0.860 | 0.834 -> 0.837 |
 | M2 `m2_cross_attention` | 0.772 | 0.755 | 0.755 | – |
 | example CNN | 0.805 | 0.801 | 0.801 | 0.805 -> 0.754 |
@@ -233,7 +237,8 @@ models were fitted on (similar sites; the stopping set does not count as seen;
   and M3 0.8725, rows [0.855, 0.890], site groups [0.855, 0.890]. They are nearly
   the same for every model, because the 1,628 rows fall into 1,387 site groups. They are
   intervals of single AUCs, not of differences; paired intervals over miRNAs are
-  in E6 (rows that share a miRNA, 98.6%, are not independent).
+  in E6 (93% of validation rows share their miRNA with another validation row, so
+  rows are not independent).
 
 Saved models (`artifacts/<split>/<model>_seed0.pkl`, not in git) reproduce the
 saved validation predictions of M1, M3 and their mean exactly, and the chain

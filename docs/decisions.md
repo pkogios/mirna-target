@@ -61,9 +61,13 @@ with the lowest loss on the validation set, the same set their scores are
 reported on, so those scores were mildly optimistic, and the out-of-fold models
 (and therefore the ensemble weights) reused a number of rounds chosen with
 validation labels. Now 10% of the training part is set aside as a stopping set
-(`splits.early_stopping_split`, made like the outer split: stratified by label,
-or by seed family for `group`). The model is fitted on the other 90% and
-stopped on that 10%; the validation set is only predicted, once, at the end.
+(`splits.early_stopping_split`). It holds out whole groups: similar target
+sites (the rule of D11) for the `stratified` split, seed families for `group`.
+A stopping set that shares sites with the fitting part would reward recognising
+sites, the very thing D11 checks; holding out whole site groups is also the
+rule of the shared repository (Vasilis, 2026-12-11). The model is fitted on the
+other 90% and stopped on that 10%; the validation set is only predicted, once,
+at the end.
 Models without early stopping (seed rule, k-mer models) still use the whole
 training part. Given up: the final models see 10% fewer pairs. No refit on the
 whole training part, to keep the run time and the protocol simple.

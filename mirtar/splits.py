@@ -48,18 +48,21 @@ def early_stopping_split(train: pd.DataFrame, split: str = "stratified", seed: i
                          fraction: float = STOPPING_FRACTION):
     """Return (fit, stop): ``stop`` is about ``fraction`` of ``train``, used only to choose when to stop.
 
-    It is made the same way as the outer split, so that stopping is judged on data that
-    relates to the fitting part like the validation set relates to the training part
-    (``group``: unseen seed families).
+    The stopping set holds out whole groups, so that stopping rewards what carries over
+    to unseen data, not recognising something already seen in the fitting part:
+    ``stratified``: similar target sites (``mirtar.sites``, the rule of Vasilis'
+    grouped_cv.py; no site of the stopping set is similar to a site of the fitting part).
+    ``group``: seed families, like the outer split.
     """
     if split == "stratified":
-        stop = train.groupby("label").sample(frac=fraction, random_state=seed)
-        return train.drop(stop.index), stop.sort_index()
-    if split == "group":
-        folds = StratifiedGroupKFold(n_splits=round(1 / fraction), shuffle=True, random_state=seed)
-        fit_rows, stop_rows = next(folds.split(train, train["label"], seed_family(train["mirna"])))
-        return train.iloc[fit_rows], train.iloc[stop_rows]
-    raise ValueError(f"Unknown split '{split}', expected one of {SPLITS}")
+        groups = site_group_ids(train["target"])
+    elif split == "group":
+        groups = seed_family(train["mirna"])
+    else:
+        raise ValueError(f"Unknown split '{split}', expected one of {SPLITS}")
+    folds = StratifiedGroupKFold(n_splits=round(1 / fraction), shuffle=True, random_state=seed)
+    fit_rows, stop_rows = next(folds.split(train, train["label"], groups))
+    return train.iloc[fit_rows], train.iloc[stop_rows]
 
 
 def cross_validation_folds(table: pd.DataFrame, split: str = "stratified", n_folds: int = 5, seed: int = 42,

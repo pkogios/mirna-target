@@ -39,6 +39,8 @@ def test_stopping_set_is_a_small_reproducible_part_of_train(split):
     assert 0.05 < len(stop) / len(train) < 0.15
     if split == "group":
         assert not set(splits.seed_family(fit["mirna"])) & set(splits.seed_family(stop["mirna"]))
+    else:
+        assert not similar_sites(stop["target"], fit["target"]).any()
 
 
 # ---------- similar sites (rule of Vasilis' grouped_cv.py) ----------

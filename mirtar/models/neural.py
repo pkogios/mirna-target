@@ -285,7 +285,7 @@ class NeuralModel(PairModel):
             record = {"epoch": epoch, "train_loss": total / len(labels)}
             if early_stopping:
                 loss = F.binary_cross_entropy_with_logits(self._logits(*validation_inputs), validation_labels).item()
-                record["validation_loss"] = loss
+                record["stopping_loss"] = loss  # loss on the inner stopping set, never on validation
                 if loss < best_loss:
                     best_loss, self.best_rounds = loss, epoch
                     best_state = deepcopy(self.net.state_dict())

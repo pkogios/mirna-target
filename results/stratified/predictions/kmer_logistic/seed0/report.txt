@@ -30,4 +30,4 @@ By mirna_length: 6 group(s) with >= 20 samples and both classes
     19  29          0.552    0.678              0.500
     20  26          0.385    0.513              0.500
 
-Saved to results/stratified/predictions/kmer_logistic/seed0/report
+Saved to results\stratified\predictions\kmer_logistic\seed0\report

@@ -30,4 +30,4 @@ By mirna_length: 6 group(s) with >= 20 samples and both classes
     19  29          0.552    0.385              0.478
     20  26          0.385    0.625              0.581
 
-Saved to results/stratified/predictions/seed_rule/seed0/report
+Saved to results\stratified\predictions\seed_rule\seed0\report

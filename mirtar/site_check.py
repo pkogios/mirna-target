@@ -26,7 +26,7 @@ from sklearn.metrics import average_precision_score, roc_auc_score
 
 from .data import DATA_DIR, load_train
 from .sites import site_seen
-from .splits import SPLITS, split_train_validation
+from .splits import SPLITS, cross_validation_folds, split_train_validation
 
 ROOT = Path(__file__).resolve().parents[1]
 DROP_LIMIT = 0.02
@@ -48,6 +48,26 @@ def cv_scheme_table(fold_scores: dict[str, pd.DataFrame]) -> pd.DataFrame:
             "split_pr_auc": summary.loc["split", ("pr_auc", "mean")], "site_pr_auc": summary.loc["site", ("pr_auc", "mean")],
             "roc_auc_drop": drop, "gains_from_sites": bool(drop > DROP_LIMIT),
         })
+    return pd.DataFrame(rows)
+
+
+def combination_fold_table(oof: dict[str, dict[str, pd.Series]], labels: pd.Series,
+                           folds: dict[str, list]) -> pd.DataFrame:
+    """ROC-AUC per fold of each model and of the plain mean of all of them, inside the training part.
+
+    ``oof[cv][model]`` are out-of-fold probabilities (index = training rows in order), ``folds[cv]`` the
+    (fit, held) positions that produced them. The mean has no fitted weight, so its out-of-fold score is
+    honest; this is how the main model is chosen without looking at the validation set.
+    """
+    rows = []
+    for cv, by_model in oof.items():
+        columns = dict(by_model)
+        columns["mean(" + "+".join(by_model) + ")"] = pd.concat(list(by_model.values()), axis=1).mean(axis=1)
+        for fold, (_fit, held) in enumerate(folds[cv]):
+            for model, probabilities in columns.items():
+                rows.append({"cv": cv, "fold": fold, "model": model,
+                             "roc_auc": roc_auc_score(labels.iloc[held], probabilities.iloc[held]),
+                             "pr_auc": average_precision_score(labels.iloc[held], probabilities.iloc[held])})
     return pd.DataFrame(rows)
 
 
@@ -73,6 +93,7 @@ def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--models", nargs="+", required=True, help="folders under results/<split>/predictions")
     parser.add_argument("--split", default="stratified", choices=SPLITS)
+    parser.add_argument("--combine", nargs="+", help="models whose out-of-fold predictions are averaged (main-model check)")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--data-dir", default=DATA_DIR)
     parser.add_argument("--results-dir", default=ROOT / "results")
@@ -91,6 +112,24 @@ def main(argv=None) -> None:
         print(cv_table.to_string(index=False, float_format=lambda v: f"{v:.4f}"))
 
     train, validation = split_train_validation(load_train(args.data_dir), args.split)
+    if args.combine:
+        schemes = {"split": "oof_predictions.csv", "site": "oof_predictions_site.csv"}
+        oof, folds = {}, {}
+        for cv, name in schemes.items():
+            if not all(run(m, name).exists() for m in args.combine):
+                continue
+            oof[cv] = {}
+            for m in args.combine:
+                table = pd.read_csv(run(m, name), dtype={"sample_id": str})
+                if list(table["sample_id"]) != list(train["sample_id"]):
+                    raise ValueError(f"{run(m, name)} is not in the order of the training part")
+                oof[cv][m] = table["probability"]
+            folds[cv] = list(cross_validation_folds(train.reset_index(drop=True), args.split, 5, cv=cv))
+        combination = combination_fold_table(oof, train["label"].reset_index(drop=True), folds)
+        combination.to_csv(out / "combination_cv_folds.csv", index=False)
+        summary = combination.groupby(["cv", "model"], sort=False)[["roc_auc", "pr_auc"]].agg(["mean", "std"])
+        print("\n== out-of-fold, each model and the plain mean (mean and sd over 5 folds)")
+        print(summary.to_string(float_format=lambda v: f"{v:.4f}"))
     validation = validation.set_index("sample_id")
     answers = pd.read_csv(base / "validation_answers.csv", dtype={"sample_id": str}).set_index("sample_id")["label"]
     if set(answers.index) != set(validation.index) or (answers != validation.loc[answers.index, "label"]).any():

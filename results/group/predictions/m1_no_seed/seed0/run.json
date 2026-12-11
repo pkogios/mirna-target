@@ -14,9 +14,12 @@
     "subsample_freq": 1,
     "colsample_bytree": 0.7
   },
-  "best_rounds": 239,
+  "best_rounds": 496,
   "n_train": 6561,
   "n_validation": 1579,
-  "fit_seconds": 19.7,
+  "early_stopping_on": "inner stopping set",
+  "n_fit": 5889,
+  "n_stop": 672,
+  "fit_seconds": 6.5,
   "history": []
 }

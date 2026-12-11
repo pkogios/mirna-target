@@ -9,6 +9,14 @@ Data: 8,140 training pairs (4,084 positive), 435 distinct miRNAs, 3,933 distinct
 targets. `stratified` split: 6,512 / 1,628. `group` split: 6,561 / 1,579, no
 miRNA seed family shared between the two sides.
 
+**Note (2026-12-11).** E2-E6 were run with early stopping on the validation set.
+That was replaced by an inner stopping set (decisions D10), and every model that
+stops early was run again: the current numbers are in **E7** and **E8**, and the
+files under `results/` are the new ones. The E2-E6 numbers of M1, M2, M3, the
+example CNN and the ensembles are kept below as a record only. The M2 ablations
+(`m2_bias_only`, `m2_scalar_bias`) and the three-model ensembles were not run
+again and their result files were removed (about 25 min per M2 run on a CPU).
+
 ## E1. Is there a shortcut in the synthetic negatives? (no)
 
 | Model | sees | stratified | group |
@@ -117,7 +125,69 @@ All ensembles, both splits:
 - Candidate final model: the plain mean of M1 and M3. It is as good as anything
   else, has no fitted weights, and holds on both splits.
 
+## E7. All early-stopping models again, stopping on an inner set (D10, 2026-12-11)
+Same settings and seed as before; only the stopping set changed: 10% of the
+training part, whole similar-site groups (`stratified`) or seed families
+(`group`), never the validation set. `scripts/rerun_d10_d11.sh`, logs in `logs/`
+(not committed). CPU only, the library versions of this run reproduce the old
+M1 exactly with the old protocol (0.8673, 353 rounds), so the changes below come
+from the protocol. Validation ROC-AUC [95% CI] (`results/<split>/comparison/comparison.csv`):
+
+| Model | stratified, before | stratified, now | group, before | group, now | epochs/trees now (strat.) |
+|---|---|---|---|---|---|
+| M1 `m1_features_gbm` | 0.867 | 0.868 [0.849, 0.883] | 0.850 | 0.847 [0.829, 0.867] | 320 |
+| M3 `m3_complementarity_cnn` | 0.871 | 0.860 [0.842, 0.877] | 0.834 | 0.837 [0.817, 0.858] | 4 (was 8) |
+| M2 `m2_cross_attention` | 0.772 | 0.755 [0.733, 0.778] | – | – | 10 (was 17) |
+| example CNN | 0.805 | 0.801 [0.778, 0.823] | 0.805 | 0.754 [0.730, 0.777] | 10 |
+| mean of M1 and M3 | 0.880 | **0.873** [0.856, 0.889] | 0.855 | **0.853** [0.835, 0.872] | – |
+| stack of M1 and M3 | 0.879 | 0.874 [0.857, 0.889] | 0.855 | 0.853 [0.835, 0.872] | – |
+
+- M1 does not change: its stopping point barely matters for gradient boosting.
+- The neural models lose 0.01-0.02 on `stratified`: part of their old score came
+  from stopping at the best epoch for the validation set itself. They now stop
+  earlier (M3 after 4 epochs), because the stopping set holds unseen sites.
+- The ranking is unchanged: mean of M1 and M3 > M1 > M3 > example CNN > M2.
+
+## E8. Do the models gain from recognising target sites? (no; D11, 2026-12-11)
+`python -m mirtar.site_check --models m1_features_gbm m3_complementarity_cnn m2_cross_attention example_cnn ensemble_mean_m1m3 --combine m1_features_gbm m3_complementarity_cnn`
+-> `results/stratified/site_check/`.
+
+Out-of-fold ROC-AUC inside the training part, 5 folds, mean (sd)
+(`cv_schemes.csv`, `combination_cv_folds.csv`):
+
+| Model | usual folds | site-grouped folds | drop |
+|---|---|---|---|
+| M1 | 0.857 (0.013) | 0.859 (0.011) | -0.002 |
+| M3 | 0.854 (0.005) | 0.850 (0.006) | 0.004 |
+| mean of M1 and M3 | 0.866 (0.009) | 0.866 (0.008) | 0.000 |
+
+- Rule of D11 (a drop of more than 0.02 = gains from site memorisation): **no
+  model gains from recognising sites.** Their scores hold when no similar site
+  of the held-out fold was seen in fitting.
+- **Main model, chosen inside the training part:** the plain mean of M1 and M3
+  beats both models in the out-of-fold folds, in both schemes (0.866 against
+  0.857 / 0.854 usual, 0.866 against 0.859 / 0.850 site-grouped). It has no
+  fitted weights, so this out-of-fold score is honest. This choice uses no
+  validation label (the Nov. choice in E6 did).
+
+Validation rows split by whether their site is in the training part (similar
+sites; `validation_slices.csv`, report only):
+
+| Model | all (1628) | site in train (1263, 41% positive) | new site (365, 84% positive) |
+|---|---|---|---|
+| mean of M1 and M3 | 0.873 | 0.874 | 0.866 |
+| M1 | 0.868 | 0.870 | 0.861 |
+| M3 | 0.860 | 0.858 | 0.852 |
+| example CNN | 0.801 | 0.800 | 0.836 |
+| M2 | 0.755 | 0.753 | 0.764 |
+
+- The share of positives differs strongly between the slices (41% and 84%), so
+  "site seen in training" alone carries label information; within each slice the
+  models rank pairs about equally well. With `exact` instead of `similar` sites
+  the numbers move by less than 0.005 (same file). The new-site slice is small
+  and its rows are not independent: differences of a few hundredths are noise.
+
 ## Not done yet
-- M2 on the `group` split, and several seeds per model.
+- M2 on the `group` split, M2 out-of-fold predictions, and several seeds per model.
 - Hyperparameter tuning (all settings are first guesses).
 - The final test evaluation.

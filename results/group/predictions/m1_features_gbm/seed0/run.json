@@ -15,7 +15,13 @@
   "best_rounds": 407,
   "n_train": 6561,
   "n_validation": 1579,
-  "fit_seconds": 20.9,
+  "early_stopping_on": "inner stopping set",
+  "n_fit": 5889,
+  "n_stop": 672,
+  "fit_seconds": 7.1,
   "history": [],
-  "oof_folds": 5
+  "oof_folds": 5,
+  "oof_cv": [
+    "split"
+  ]
 }

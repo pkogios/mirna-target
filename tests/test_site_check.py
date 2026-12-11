@@ -147,3 +147,17 @@ def test_validation_slices_cover_seen_and_new_sites():
     exact = table[table["definition"] == "exact"].set_index("slice")
     assert exact.loc["all rows", "rows"] == 4 and exact.loc["site in train", "rows"] == 2
     assert exact.loc["new site", "roc_auc"] == 1.0
+
+
+def test_combination_fold_table_scores_each_model_and_the_mean():
+    from mirtar.site_check import combination_fold_table
+    labels = pd.Series([0, 1, 0, 1, 0, 1, 0, 1])
+    good = pd.Series([0.1, 0.9, 0.2, 0.8, 0.1, 0.9, 0.2, 0.8])
+    noisy = pd.Series([0.6, 0.4, 0.2, 0.8, 0.6, 0.4, 0.2, 0.8])
+    folds = [(np.arange(4, 8), np.arange(0, 4)), (np.arange(0, 4), np.arange(4, 8))]
+    table = combination_fold_table({"split": {"a": good, "b": noisy}}, labels, {"split": folds})
+    assert len(table) == 2 * 3
+    mean_rows = table[table["model"] == "mean(a+b)"]
+    assert set(mean_rows["fold"]) == {0, 1}
+    assert (table[table["model"] == "a"]["roc_auc"] == 1.0).all()
+    assert (table[table["model"] == "b"]["roc_auc"] == 0.5).all()

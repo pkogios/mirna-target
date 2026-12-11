@@ -1,33 +1,33 @@
-example_cnn: 1628 samples, 817 positive, threshold 0.3891
+example_cnn: 1628 samples, 817 positive, threshold 0.4988
            metric  value  ci_low  ci_high
-          roc_auc 0.8047  0.7830   0.8249
-average_precision 0.7922  0.7666   0.8187
-         log_loss 0.5465  0.5191   0.5762
-            brier 0.1826  0.1720   0.1937
-              ece 0.0489  0.0386   0.0714
-         accuracy 0.7322  0.7113   0.7531
-balanced_accuracy 0.7320  0.7111   0.7529
-        precision 0.7096  0.6885   0.7313
-           recall 0.7895  0.7601   0.8152
-      specificity 0.6745  0.6424   0.7065
-               f1 0.7474  0.7268   0.7677
-              mcc 0.4671  0.4244   0.5096
+          roc_auc 0.8012  0.7784   0.8229
+average_precision 0.7795  0.7515   0.8065
+         log_loss 0.5795  0.5571   0.6041
+            brier 0.1931  0.1845   0.2019
+              ece 0.0851  0.0752   0.1085
+         accuracy 0.7408  0.7193   0.7635
+balanced_accuracy 0.7407  0.7192   0.7634
+        precision 0.7365  0.7131   0.7598
+           recall 0.7528  0.7222   0.7821
+      specificity 0.7287  0.6967   0.7596
+               f1 0.7446  0.7221   0.7670
+              mcc 0.4816  0.4386   0.5272
 
 By site_type: 5 group(s) with >= 20 samples and both classes
       group    n  positive_rate  roc_auc  balanced_accuracy
-       none 1376          0.422    0.780              0.716
-    7mer-m8   69          0.942    0.985              0.946
-offset-6mer   60          0.900    0.877              0.750
-       6mer   39          0.923    0.843              0.736
-    7mer-A1   24          0.875    0.603              0.452
+       none 1376          0.422    0.776              0.723
+    7mer-m8   69          0.942    1.000              0.931
+offset-6mer   60          0.900    0.884              0.750
+       6mer   39          0.923    0.759              0.736
+    7mer-A1   24          0.875    0.603              0.548
 
 By mirna_length: 6 group(s) with >= 20 samples and both classes
  group   n  positive_rate  roc_auc  balanced_accuracy
-    22 981          0.503    0.823              0.749
-    23 352          0.503    0.781              0.710
-    21 158          0.532    0.764              0.693
-    24  61          0.508    0.716              0.655
-    19  29          0.552    0.827              0.714
-    20  26          0.385    0.831              0.794
+    22 981          0.503    0.815              0.749
+    23 352          0.503    0.786              0.738
+    21 158          0.532    0.775              0.713
+    24  61          0.508    0.766              0.705
+    19  29          0.552    0.805              0.721
+    20  26          0.385    0.844              0.794
 
-Saved to results/stratified/predictions/example_cnn/seed0/report
+Saved to results\stratified\predictions\example_cnn\seed0\report

@@ -24,8 +24,8 @@ class FeatureGBM(PairModel):
     def features(self, table: pd.DataFrame) -> pd.DataFrame:
         return build_features(table, self.drop_groups)
 
-    def fit(self, train, validation=None):
-        early_stopping = validation is not None and self.rounds is None
+    def fit(self, train, stopping=None):
+        early_stopping = stopping is not None and self.rounds is None
         self.model = lgb.LGBMClassifier(
             n_estimators=self.max_rounds if early_stopping else (self.rounds or 300),
             random_state=self.seed, verbose=-1, n_jobs=4, **self.params,
@@ -33,7 +33,7 @@ class FeatureGBM(PairModel):
         if early_stopping:
             self.model.fit(
                 self.features(train), train["label"],
-                eval_X=self.features(validation), eval_y=validation["label"], eval_metric="binary_logloss",
+                eval_X=self.features(stopping), eval_y=stopping["label"], eval_metric="binary_logloss",
                 callbacks=[lgb.early_stopping(self.patience, verbose=False)],
             )
             self.best_rounds = int(self.model.best_iteration_)
@@ -52,7 +52,7 @@ class SeedRule(PairModel):
     def __init__(self, seed: int = 0, rounds=None):
         self.best_rounds = 0
 
-    def fit(self, train, validation=None):
+    def fit(self, train, stopping=None):
         return self
 
     def predict_proba(self, table):
@@ -80,7 +80,7 @@ class KmerLogistic(PairModel):
             return table["target"]
         return table["mirna"].str.lower() + " " + table["target"]  # separate vocabularies
 
-    def fit(self, train, validation=None):
+    def fit(self, train, stopping=None):
         self.model = make_pipeline(
             CountVectorizer(analyzer="char", ngram_range=(1, self.k), lowercase=False),
             StandardScaler(with_mean=False),

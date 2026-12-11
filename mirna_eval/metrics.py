@@ -115,14 +115,19 @@ def select_threshold(labels, probabilities, criterion: str = "balanced_accuracy"
 
 
 def metrics_by_group(labels, probabilities, groups, threshold: float = 0.5, min_size: int = 20) -> pd.DataFrame:
-    """Metrics inside each group (e.g. per miRNA). Small or single-class groups are skipped."""
+    """Metrics inside each group (e.g. per site type). Groups smaller than ``min_size`` are skipped.
+    A group with only one class is kept, with its size and positive rate but NaN metrics (they are undefined),
+    so that it does not silently disappear from the table."""
     labels, probabilities, groups = np.asarray(labels), np.asarray(probabilities), np.asarray(groups)
     rows = []
     for value in pd.unique(groups):
         mask = groups == value
-        if mask.sum() < min_size or len(np.unique(labels[mask])) < 2:
+        if mask.sum() < min_size:
             continue
-        values = compute_metrics(labels[mask], probabilities[mask], threshold)
+        if len(np.unique(labels[mask])) < 2:
+            values = {name: float("nan") for name in METRIC_NAMES}
+        else:
+            values = compute_metrics(labels[mask], probabilities[mask], threshold)
         rows.append({"group": value, "n": int(mask.sum()), "positive_rate": float(labels[mask].mean()), **values})
     table = pd.DataFrame(rows)
     return table.sort_values("n", ascending=False).reset_index(drop=True) if len(table) else table

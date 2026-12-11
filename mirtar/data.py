@@ -13,6 +13,7 @@ ZENODO_URL = "https://zenodo.org/records/20540907/files/"
 TRAIN_FILE = "AGO2_CLASH_Hejret2023_train.tsv.gz"
 TEST_FILE = "AGO2_CLASH_Hejret2023_test.tsv.gz"
 INPUT_COLUMNS = ["noncodingRNA", "gene", "label"]
+MIN_MIRNA_LENGTH = 8   # the seed (positions 2-8) must exist
 MAX_MIRNA_LENGTH = 28
 TARGET_LENGTH = 50
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
@@ -32,8 +33,8 @@ def load_pairs(path, prefix: str) -> pd.DataFrame:
 
 
 def validate_pairs(table: pd.DataFrame) -> None:
-    if not table["mirna"].str.fullmatch(f"[ACGT]{{1,{MAX_MIRNA_LENGTH}}}").all():
-        raise ValueError(f"miRNA sequences must be 1-{MAX_MIRNA_LENGTH} nt of A/C/G/T")
+    if not table["mirna"].str.fullmatch(f"[ACGT]{{{MIN_MIRNA_LENGTH},{MAX_MIRNA_LENGTH}}}").all():
+        raise ValueError(f"miRNA sequences must be {MIN_MIRNA_LENGTH}-{MAX_MIRNA_LENGTH} nt of A/C/G/T")
     if not table["target"].str.fullmatch(f"[ACGT]{{{TARGET_LENGTH}}}").all():
         raise ValueError(f"target sequences must be exactly {TARGET_LENGTH} nt of A/C/G/T")
     if "label" in table and not set(table["label"].unique()) <= {0, 1}:

@@ -105,9 +105,9 @@ def test_training_never_shows_the_validation_set_to_fit(tmp_path, monkeypatch):
         model = real_build(*args, **kwargs)
         real_fit = model.fit
 
-        def fit(train, validation=None):
-            seen.append((set(train["sample_id"]), None if validation is None else set(validation["sample_id"])))
-            return real_fit(train, validation)
+        def fit(train, stopping=None):
+            seen.append((set(train["sample_id"]), None if stopping is None else set(stopping["sample_id"])))
+            return real_fit(train, stopping)
         model.fit = fit
         return model
 

@@ -64,7 +64,7 @@ target_only:
   use: target
 
 # --- ablations ---------------------------------------------------------------------
-m1_no_seed:             # M1 without seed and site features
+m1_without_seed_and_site:   # drops seed_ and site_; ext_ (pairing beyond the seed, along the best seed register) and glob_ stay: NOT a seed-free model
   kind: FeatureGBM
   drop_groups: [seed, site]
   learning_rate: 0.03

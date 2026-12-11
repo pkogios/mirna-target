@@ -1,33 +1,34 @@
-m1_features_gbm: 1628 samples, 817 positive, threshold 0.4621
+m1_features_gbm: 1628 samples, 817 positive, threshold 0.4617
            metric  value  ci_low  ci_high
-          roc_auc 0.8676  0.8494   0.8834
-average_precision 0.8812  0.8646   0.8961
-         log_loss 0.4514  0.4273   0.4779
-            brier 0.1471  0.1378   0.1572
-              ece 0.0305  0.0220   0.0528
-         accuracy 0.7948  0.7746   0.8133
-balanced_accuracy 0.7949  0.7747   0.8133
-        precision 0.8116  0.7874   0.8345
-           recall 0.7699  0.7417   0.7968
-      specificity 0.8200  0.7916   0.8446
-               f1 0.7902  0.7690   0.8101
-              mcc 0.5905  0.5502   0.6271
+          roc_auc 0.8657  0.8477   0.8813
+average_precision 0.8792  0.8624   0.8941
+         log_loss 0.4558  0.4330   0.4811
+            brier 0.1484  0.1392   0.1582
+              ece 0.0233  0.0190   0.0460
+         accuracy 0.7930  0.7727   0.8127
+balanced_accuracy 0.7931  0.7728   0.8127
+        precision 0.8125  0.7884   0.8357
+           recall 0.7638  0.7344   0.7919
+      specificity 0.8224  0.7941   0.8471
+               f1 0.7874  0.7662   0.8081
+              mcc 0.5871  0.5457   0.6260
 
-By site_type: 5 group(s) with >= 20 samples and both classes
+By site_type: 6 group(s) with >= 20 samples (metrics are NaN where a group has a single class)
       group    n  positive_rate  roc_auc  balanced_accuracy
-       none 1376          0.422    0.829              0.757
-    7mer-m8   69          0.942    0.927              0.500
-offset-6mer   60          0.900    0.861              0.574
-       6mer   39          0.923    0.824              0.486
-    7mer-A1   24          0.875    0.429              0.667
+       none 1376          0.422    0.826              0.754
+    7mer-m8   69          0.942    0.923              0.500
+       8mer   60          1.000      NaN                NaN
+offset-6mer   60          0.900    0.870              0.574
+       6mer   39          0.923    0.806              0.500
+    7mer-A1   24          0.875    0.460              0.500
 
-By mirna_length: 6 group(s) with >= 20 samples and both classes
+By mirna_length: 6 group(s) with >= 20 samples (metrics are NaN where a group has a single class)
  group   n  positive_rate  roc_auc  balanced_accuracy
-    22 981          0.503    0.877              0.805
+    22 981          0.503    0.875              0.801
     23 352          0.503    0.862              0.787
-    21 158          0.532    0.858              0.801
-    24  61          0.508    0.789              0.689
-    19  29          0.552    0.812              0.736
-    20  26          0.385    0.844              0.725
+    21 158          0.532    0.855              0.782
+    24  61          0.508    0.801              0.738
+    19  29          0.552    0.817              0.743
+    20  26          0.385    0.819              0.756
 
 Saved to results\stratified\predictions\m1_features_gbm\seed0\report

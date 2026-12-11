@@ -1,5 +1,0 @@
-{
-  "threshold": 0.48121850119240356,
-  "criterion": "balanced_accuracy",
-  "selected_on": "results/stratified/validation_answers.csv"
-}

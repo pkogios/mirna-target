@@ -1,0 +1,99 @@
+{
+  "model": "m3_complementarity_cnn",
+  "split": "stratified",
+  "seed": 1,
+  "settings": {
+    "kind": "neural",
+    "network": "complementarity_cnn",
+    "channels": 32,
+    "dilations": [
+      1,
+      2,
+      1
+    ],
+    "dropout": 0.2,
+    "learning_rate": 0.001,
+    "weight_decay": 0.01,
+    "max_epochs": 40,
+    "patience": 8
+  },
+  "best_rounds": 6,
+  "n_train": 6512,
+  "n_validation": 1628,
+  "early_stopping_on": "inner stopping set",
+  "n_fit": 5860,
+  "n_stop": 652,
+  "fit_seconds": 798.2,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.6935652025730537,
+      "stopping_loss": 0.651671290397644
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.602429133429869,
+      "stopping_loss": 0.5154144763946533
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.5223648602645145,
+      "stopping_loss": 0.5018181800842285
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.4939742241703203,
+      "stopping_loss": 0.513444185256958
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.4692053547084535,
+      "stopping_loss": 0.5132527351379395
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.46113521763895965,
+      "stopping_loss": 0.5003148913383484
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.4446767803751975,
+      "stopping_loss": 0.5064032077789307
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.4296443076263923,
+      "stopping_loss": 0.5405741930007935
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.41682956560479906,
+      "stopping_loss": 0.5751174092292786
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.4041990891658405,
+      "stopping_loss": 0.5190112590789795
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.39386024464926217,
+      "stopping_loss": 0.6014339923858643
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.384059587863525,
+      "stopping_loss": 0.5478000044822693
+    },
+    {
+      "epoch": 13,
+      "train_loss": 0.3577714738788865,
+      "stopping_loss": 0.5643211007118225
+    },
+    {
+      "epoch": 14,
+      "train_loss": 0.3492546358206166,
+      "stopping_loss": 0.615757167339325
+    }
+  ]
+}

@@ -24,13 +24,13 @@ Results, decisions and the experiment log are in [`docs/`](docs).
 
 ## Setup
 
-Python 3.11+.
+Python 3.11+ (results produced with 3.13).
 
 ```bash
 git clone https://github.com/pkogios/mirna-target.git && cd mirna-target
 python -m venv .venv && source .venv/bin/activate
 pip install torch --index-url https://download.pytorch.org/whl/cpu   # or a CUDA build
-pip install -r requirements.txt
+pip install -r requirements-lock.txt     # exact versions of our results (requirements.txt: ranges)
 python scripts/download_data.py          # training file only, into data/
 python -m pytest tests -q                # about 1.5 minutes
 ```
@@ -44,7 +44,7 @@ the validation set is only predicted (docs/decisions.md D10).
 # validation predictions on the required split (20% of the training file, stratified by label)
 python -m mirtar.train --model m1_features_gbm
 
-# several seeds, out-of-fold predictions for stacking, and a saved model
+# several seeds, out-of-fold predictions (needed by mirtar.ensemble) and a saved model (needed by mirtar.predict)
 python -m mirtar.train --model m3_complementarity_cnn --seeds 0 1 2 --oof 5 --save
 
 # stricter split: validation miRNA families (seed 2-8) never appear in training
@@ -54,10 +54,11 @@ python -m mirtar.train --model m1_features_gbm --split group
 python -m mirtar.train --model m1_features_gbm --oof 5 --cv split site
 python -m mirtar.site_check --models m1_features_gbm m3_complementarity_cnn
 
-# combine models (needs --oof predictions of each)
-python -m mirtar.ensemble --models m1_features_gbm m2_cross_attention m3_complementarity_cnn
+# main model: average of M1 and M3 (needs --oof predictions of both; writes ensemble_mean_m1m3 and ensemble_stack_m1m3)
+python -m mirtar.ensemble --models m1_features_gbm m3_complementarity_cnn --suffix _m1m3
 
-# predict with a saved model on any TSV with the columns noncodingRNA and gene
+# predict with a model saved by --save, on any TSV with the columns noncodingRNA and gene
+# (the main model is the mean of the M1 and M3 predictions; the mean is taken on the probabilities)
 python -m mirtar.predict --model artifacts/stratified/m1_features_gbm_seed0.pkl \
     --data data/AGO2_CLASH_Hejret2023_train.tsv.gz --prefix train --out predictions.csv
 ```
@@ -85,10 +86,15 @@ python -m mirna_eval evaluate --predictions $P/validation_predictions.csv \
     --answers $R/validation_answers.csv --threshold-file $P/threshold.json \
     --metadata $R/validation_metadata.csv --by site_type mirna_length --name M1 --out $P/report
 
-# 3. several models on the same samples, with paired bootstrap tests
+# 3. several models on the same samples, with paired bootstrap tests. The first model listed is
+#    the reference of the paired tests (decide it before looking at the scores); whole miRNAs are
+#    resampled together because the rows of one miRNA are not independent.
 python -m mirna_eval compare --answers $R/validation_answers.csv \
     --predictions M1=$P/validation_predictions.csv example=$R/predictions/example_cnn/seed0/validation_predictions.csv \
-    --out $R/comparison
+    --metadata $R/validation_metadata.csv --cluster-by mirna --out $R/comparison
+
+# everything at once, for all models of a split
+bash scripts/evaluate_all.sh stratified
 ```
 
 Files with missing, duplicated, unknown or out-of-range predictions are rejected
@@ -105,7 +111,10 @@ Metrics:
 | Balanced accuracy, MCC | Decision quality at the chosen threshold; both account for the two classes equally. |
 | Precision, recall, specificity, F1, accuracy | The usual thresholded views, reported for completeness. |
 
-The threshold is selected on validation data only and reused unchanged on the test set.
+ROC-AUC and average precision are the headline numbers: they do not depend on a threshold, and the
+classes are balanced (50.2% positive), so they are not distorted by class frequency. The thresholded
+metrics use a threshold chosen on validation data, so they are slightly optimistic; it is reused
+unchanged on the test set. (The shared group repository uses the fixed threshold 0.5 instead.)
 
 ## Test set policy
 
@@ -119,8 +128,8 @@ repository downloads or reads it (`scripts/download_data.py --test` is the only 
 mirtar/        data loading, splits, pairing rules, features, models, training, ensemble
 mirna_eval/    the independent evaluator (library + command line)
 configs/       model settings
-scripts/       data download
-hpc/           SLURM template for ARIS and a cleanup script
+scripts/       data download, re-run scripts (rerun_*.sh), evaluate_all.sh, seed_variance.py
+hpc/           SLURM template for ARIS (not used for the results here; not tested)
 tests/         unit tests for the evaluator and the pipeline
 results/       predictions, metrics and figures (small files, committed)
 docs/          decisions.md, experiments.md

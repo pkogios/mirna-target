@@ -8,6 +8,9 @@
   "best_rounds": 0,
   "n_train": 6512,
   "n_validation": 1628,
-  "fit_seconds": 1.2,
+  "early_stopping_on": null,
+  "n_fit": 6512,
+  "n_stop": 0,
+  "fit_seconds": 4.0,
   "history": []
 }

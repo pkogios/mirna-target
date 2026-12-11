@@ -13,15 +13,16 @@ balanced_accuracy 0.6921  0.6693   0.7155
                f1 0.6974  0.6746   0.7198
               mcc 0.3844  0.3389   0.4313
 
-By site_type: 5 group(s) with >= 20 samples and both classes
+By site_type: 6 group(s) with >= 20 samples (metrics are NaN where a group has a single class)
       group    n  positive_rate  roc_auc  balanced_accuracy
        none 1320          0.423    0.731              0.676
     7mer-m8   72          0.917    0.884              0.742
+       8mer   69          1.000      NaN                NaN
 offset-6mer   46          0.783    0.586              0.475
        6mer   40          0.900    0.257              0.347
     7mer-A1   32          0.875    0.670              0.643
 
-By mirna_length: 4 group(s) with >= 20 samples and both classes
+By mirna_length: 4 group(s) with >= 20 samples (metrics are NaN where a group has a single class)
  group   n  positive_rate  roc_auc  balanced_accuracy
     22 808          0.512    0.755              0.695
     23 486          0.496    0.788              0.725

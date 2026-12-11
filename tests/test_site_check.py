@@ -123,9 +123,16 @@ def test_training_never_shows_the_validation_set_to_fit(tmp_path, monkeypatch):
     assert seen[0][1] is not None                           # the main fit did stop early, on the inner set
     folds = pd.read_csv(run / "predictions" / "m1_features_gbm" / "seed0" / "oof_folds.csv")
     assert sorted(folds["cv"].unique()) == ["site", "split"] and len(folds) == 6
+    fold_calls = iter(seen[1:])
     for name in ("oof_predictions.csv", "oof_predictions_site.csv"):
         oof = pd.read_csv(run / "predictions" / "m1_features_gbm" / "seed0" / name)
         assert oof["probability"].notna().all() and len(oof) == 320
+        assert sorted(oof["fold"].unique()) == [0, 1, 2]
+        for fold in range(3):
+            fitted, stopped = next(fold_calls)
+            held = set(oof.loc[oof["fold"] == fold, "sample_id"])
+            assert stopped is not None                          # each fold stops early on its own rows
+            assert not held & fitted and not held & stopped and not fitted & stopped
 
 
 # ---------- the report tables ----------
@@ -144,7 +151,9 @@ def test_validation_slices_cover_seen_and_new_sites():
     answers = pd.Series([1, 0, 1, 0], index=list("abcd"))
     perfect = pd.Series([0.9, 0.1, 0.8, 0.2], index=list("abcd"))
     table = validation_slice_table({"m": perfect}, answers, sites, [SITE])
-    exact = table[table["definition"] == "exact"].set_index("slice")
+    exact = table[(table["definition"] == "exact") & (table["model"] == "m")].set_index("slice")
+    novelty = table[(table["definition"] == "exact") & (table["model"] == "new site indicator")]
+    assert novelty.set_index("slice").loc["all rows", "roc_auc"] == 0.5     # c,d new (1 pos, 1 neg)
     assert exact.loc["all rows", "rows"] == 4 and exact.loc["site in train", "rows"] == 2
     assert exact.loc["new site", "roc_auc"] == 1.0
 
@@ -154,10 +163,40 @@ def test_combination_fold_table_scores_each_model_and_the_mean():
     labels = pd.Series([0, 1, 0, 1, 0, 1, 0, 1])
     good = pd.Series([0.1, 0.9, 0.2, 0.8, 0.1, 0.9, 0.2, 0.8])
     noisy = pd.Series([0.6, 0.4, 0.2, 0.8, 0.6, 0.4, 0.2, 0.8])
-    folds = [(np.arange(4, 8), np.arange(0, 4)), (np.arange(0, 4), np.arange(4, 8))]
+    folds = np.array([0, 0, 0, 0, 1, 1, 1, 1])
     table = combination_fold_table({"split": {"a": good, "b": noisy}}, labels, {"split": folds})
     assert len(table) == 2 * 3
     mean_rows = table[table["model"] == "mean(a+b)"]
     assert set(mean_rows["fold"]) == {0, 1}
     assert (table[table["model"] == "a"]["roc_auc"] == 1.0).all()
     assert (table[table["model"] == "b"]["roc_auc"] == 0.75).all()   # 3 of the 4 positive-negative pairs in order
+
+
+def test_read_oof_refuses_mismatched_folds(tmp_path):
+    from mirtar.site_check import read_oof
+    ids = ["train_0", "train_1", "train_2", "train_3"]
+    pd.DataFrame({"sample_id": ids, "probability": [.1, .9, .2, .8], "fold": [0, 0, 1, 1]}).to_csv(tmp_path / "a.csv", index=False)
+    pd.DataFrame({"sample_id": ids, "probability": [.2, .8, .3, .7], "fold": [0, 1, 0, 1]}).to_csv(tmp_path / "b.csv", index=False)
+    pd.DataFrame({"sample_id": ids, "probability": [.2, .8, .3, .7]}).to_csv(tmp_path / "c.csv", index=False)
+    probabilities, folds = read_oof({"a": tmp_path / "a.csv"}, ids)
+    assert list(folds) == [0, 0, 1, 1]
+    with pytest.raises(ValueError, match="other folds"):
+        read_oof({"a": tmp_path / "a.csv", "b": tmp_path / "b.csv"}, ids)
+    with pytest.raises(ValueError, match="fold column"):
+        read_oof({"c": tmp_path / "c.csv"}, ids)
+
+
+def test_site_bootstrap_intervals_are_wider_over_sites_when_sites_repeat():
+    from mirtar.site_check import site_bootstrap_table
+    rng = np.random.default_rng(0)
+    base = ["".join(rng.choice(list("ACGT"), 50)) for _ in range(20)]
+    # 20 sites, 10 identical rows each (same label, same score): really only 20 independent rows
+    sites = pd.Series([base[i // 10] for i in range(200)])
+    site_label = np.arange(20) % 2
+    site_score = site_label * 0.6 + rng.uniform(0, 1, 20)
+    labels = pd.Series(np.repeat(site_label, 10))
+    scores = pd.Series(np.repeat(site_score, 10) / 1.6)
+    table = site_bootstrap_table({"m": scores}, labels, sites, repeats=300).iloc[0]
+    assert table["ci_sites_low"] <= table["roc_auc"] <= table["ci_sites_high"]
+    assert (table["ci_sites_high"] - table["ci_sites_low"]) > (table["ci_rows_high"] - table["ci_rows_low"])
+    assert table["site_groups"] == 20

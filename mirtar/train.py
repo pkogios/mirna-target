@@ -3,6 +3,7 @@
     python -m mirtar.train --model m1_features_gbm                 # required 20% stratified split
     python -m mirtar.train --model m3_complementarity_cnn --split group --seeds 0 1 2
     python -m mirtar.train --model m1_features_gbm --oof 5 --save  # also out-of-fold predictions + saved model
+                                                                   # (each fold stops early inside its own fitting rows)
     python -m mirtar.train --model m3_complementarity_cnn --oof 5 --cv split site   # also site-grouped folds
 
 Early stopping (M1, neural models) looks only at a stopping set of 10% carved out of
@@ -42,9 +43,13 @@ ROOT = Path(__file__).resolve().parents[1]
 EARLY_STOPPING_KINDS = ("neural", "FeatureGBM")   # model kinds whose fit stops early on a held-out set
 
 
-def write_predictions(path: Path, table: pd.DataFrame, probabilities: np.ndarray) -> None:
+def write_predictions(path: Path, table: pd.DataFrame, probabilities: np.ndarray, fold=None) -> None:
+    """``sample_id,probability`` (+ ``fold`` for out-of-fold files: which fold held the row out)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame({"sample_id": table["sample_id"].to_numpy(), "probability": probabilities}).to_csv(path, index=False)
+    columns = {"sample_id": table["sample_id"].to_numpy(), "probability": probabilities}
+    if fold is not None:
+        columns["fold"] = fold
+    pd.DataFrame(columns).to_csv(path, index=False)
 
 
 def write_references(out: Path, train: pd.DataFrame, validation: pd.DataFrame) -> None:
@@ -105,21 +110,27 @@ def main(argv=None) -> None:
 
         if args.oof:
             fold_rows = []
+            quiet = {"verbose": False} if config[args.model]["kind"] == "neural" else {}
             for cv in args.cv:
-                oof = np.full(len(train), np.nan)
+                oof, fold_of = np.full(len(train), np.nan), np.full(len(train), -1)
                 folds = cross_validation_folds(train, args.split, args.oof, cv=cv)
                 for fold, (fit_rows, held_rows) in enumerate(folds):
-                    fold_model = build_model(args.model, seed=seed, rounds=model.best_rounds, config=config, **(
-                        {"verbose": False} if config[args.model]["kind"] == "neural" else {}))
-                    fold_model.fit(train.iloc[fit_rows])
+                    # Each fold chooses its own stopping point inside its own fitting rows, with the
+                    # same rule as the main run, so no held-out label of the fold influences it.
+                    fold_fit = train.iloc[fit_rows]
+                    fold_fit, fold_stop = early_stopping_split(fold_fit, args.split) if early_stopping else (fold_fit, None)
+                    fold_model = build_model(args.model, seed=seed, config=config, **quiet).fit(fold_fit, fold_stop)
                     oof[held_rows] = fold_model.predict_proba(train.iloc[held_rows])
+                    fold_of[held_rows] = fold
                     held_labels = train["label"].iloc[held_rows]
                     fold_rows.append({"cv": cv, "fold": fold, "n_held": len(held_rows),
+                                      "best_rounds": fold_model.best_rounds,
                                       "roc_auc": roc_auc_score(held_labels, oof[held_rows]),
                                       "pr_auc": average_precision_score(held_labels, oof[held_rows])})
-                    print(f"  cv={cv} fold {fold}: ROC-AUC={fold_rows[-1]['roc_auc']:.4f}", flush=True)
+                    print(f"  cv={cv} fold {fold}: rounds={fold_model.best_rounds} "
+                          f"ROC-AUC={fold_rows[-1]['roc_auc']:.4f}", flush=True)
                 name = "oof_predictions.csv" if cv == "split" else f"oof_predictions_{cv}.csv"
-                write_predictions(run_dir / name, train, oof)
+                write_predictions(run_dir / name, train, oof, fold=fold_of)
             pd.DataFrame(fold_rows).to_csv(run_dir / "oof_folds.csv", index=False)
             run["oof_folds"] = args.oof
             run["oof_cv"] = list(args.cv)

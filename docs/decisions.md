@@ -44,11 +44,17 @@ Classes are balanced (50.2% positive), so balanced accuracy and Youden's J are
 natural. The threshold is stored in `threshold.json` next to the predictions
 and must be reused unchanged on the test set. Thresholded validation metrics
 are slightly optimistic because the threshold was selected on the same data.
+In the shared repository (rule: validation chooses nothing) the fixed
+threshold 0.5 is used instead; ROC-AUC and PR-AUC do not depend on it.
 
 ## D8. Stacking on out-of-fold predictions
 The ensemble weights are fitted on 5-fold out-of-fold predictions of the
-training part. Fold models are trained for the number of rounds selected by
-early stopping in the main run, so no validation label is used by the ensemble.
+training part. Since D10 (2026-12-11) each fold model stops early on its own
+stopping set, carved out of that fold's fitting rows with the same rule as the
+main run, so neither validation labels nor the held-out labels of the fold
+choose its number of rounds (before, fold models reused the rounds of the main
+run, which had been chosen on validation, and later on a stopping set that
+overlapped the held-out rows of the folds; found by the Codex review).
 
 ## D9. Test set is read once
 Nothing in the repository downloads the test file except

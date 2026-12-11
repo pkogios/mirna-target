@@ -160,4 +160,4 @@ def test_combination_fold_table_scores_each_model_and_the_mean():
     mean_rows = table[table["model"] == "mean(a+b)"]
     assert set(mean_rows["fold"]) == {0, 1}
     assert (table[table["model"] == "a"]["roc_auc"] == 1.0).all()
-    assert (table[table["model"] == "b"]["roc_auc"] == 0.5).all()
+    assert (table[table["model"] == "b"]["roc_auc"] == 0.75).all()   # 3 of the 4 positive-negative pairs in order

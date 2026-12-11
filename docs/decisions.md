@@ -93,13 +93,15 @@ memorisation if its mean site-grouped ROC-AUC is more than 0.02 below its mean
 ROC-AUC with the usual folds. As a report only, the validation rows are also
 split into "site in training part" and "new site" (`mirtar.site_check`).
 
-## D12. Seed search over all 44 registers (found by the review of 2026-12-11)
+## D12. Seed and 6-mer search over all registers that exist (found by the reviews of 2026-12-11)
 The 7-nt seed (miRNA positions 2-8) fits in 50 - 7 + 1 = 44 positions of the
-target; `features.SEED_OFFSETS` was 43, so a seed match at the very 5' end of the
-target was never seen (`site_type` returned "none"). Fixed, with a test for both
-ends. The loader now also refuses miRNAs shorter than 8 nt (no complete seed),
-instead of failing inside the feature code. M1, `seed_rule`, the M1 ablations and
-the ensembles were run again (E7).
+target; `features.SEED_OFFSETS` was 43, so a seed match at the very end of the
+target was never seen (`site_type` returned "none"). A second review found the
+same for the 6-nt sites (positions 2-7 and 3-8), which fit in 46 positions (one
+more on each side of the 7-nt range). Both fixed, with tests for each end of the
+target. The loader now also refuses miRNAs shorter than 8 nt (no complete
+seed), instead of failing inside the feature code. M1, `seed_rule`, the M1
+ablations and the ensembles were run again (E7).
 
 ## D13. What the validation set was and was not used for (stated honestly)
 Not used to stop training (D10) or to fit ensemble weights (D8). It *was* used,
@@ -112,9 +114,11 @@ and the fixed threshold rule are named here and in the README *before* any test
 run, the main choice was re-checked with cross-validation inside the training
 part without validation labels (E8), and hyperparameters were not tuned on
 validation at all (all settings are first guesses; no search was run). The
-paired comparisons in E6 are a report, not a test: the comparison is fixed in
-advance (mean of M1 and M3 against each other model) and resamples miRNAs
-together.
+paired comparisons in E6 are descriptive, not tests: the reference model was
+chosen after validation scores were seen, about 40 comparisons are printed with
+no correction, and the thresholded metrics in them use thresholds chosen on the
+same data. They resample miRNAs together, which is the part that makes them
+honest about the dependence between rows.
 
 ## Open questions for the team
 - M2 underfits (experiments E5). Keep it as a documented weaker model, try a

@@ -1,34 +1,34 @@
-ensemble_stack_m1m3: 1628 samples, 817 positive, threshold 0.4833
+ensemble_stack_m1m3: 1628 samples, 817 positive, threshold 0.5201
            metric  value  ci_low  ci_high
-          roc_auc 0.8721  0.8551   0.8881
-average_precision 0.8844  0.8660   0.9004
-         log_loss 0.4451  0.4235   0.4693
-            brier 0.1443  0.1354   0.1537
-              ece 0.0329  0.0277   0.0528
-         accuracy 0.7948  0.7746   0.8145
-balanced_accuracy 0.7949  0.7746   0.8146
-        precision 0.8053  0.7809   0.8280
-           recall 0.7797  0.7503   0.8066
-      specificity 0.8101  0.7818   0.8360
-               f1 0.7923  0.7712   0.8129
-              mcc 0.5900  0.5493   0.6293
+          roc_auc 0.8728  0.8558   0.8888
+average_precision 0.8845  0.8663   0.9010
+         log_loss 0.4451  0.4235   0.4687
+            brier 0.1442  0.1354   0.1535
+              ece 0.0354  0.0295   0.0547
+         accuracy 0.7961  0.7758   0.8157
+balanced_accuracy 0.7962  0.7760   0.8159
+        precision 0.8229  0.7982   0.8467
+           recall 0.7564  0.7282   0.7846
+      specificity 0.8360  0.8089   0.8595
+               f1 0.7883  0.7660   0.8096
+              mcc 0.5942  0.5540   0.6336
 
 By site_type: 6 group(s) with >= 20 samples (metrics are NaN where a group has a single class)
       group    n  positive_rate  roc_auc  balanced_accuracy
-       none 1376          0.422    0.833              0.758
-    7mer-m8   69          0.942    0.815              0.500
+       none 1374          0.421    0.834              0.753
+    7mer-m8   69          0.942    0.788              0.500
+offset-6mer   62          0.903    0.815              0.667
        8mer   60          1.000      NaN                NaN
-offset-6mer   60          0.900    0.821              0.583
-       6mer   39          0.923    0.917              0.500
+       6mer   39          0.923    0.898              0.667
     7mer-A1   24          0.875    0.667              0.500
 
 By mirna_length: 6 group(s) with >= 20 samples (metrics are NaN where a group has a single class)
  group   n  positive_rate  roc_auc  balanced_accuracy
-    22 981          0.503    0.885              0.808
-    23 352          0.503    0.858              0.756
-    21 158          0.532    0.858              0.807
-    24  61          0.508    0.795              0.770
-    19  29          0.552    0.841              0.767
-    20  26          0.385    0.850              0.756
+    22 981          0.503    0.886              0.812
+    23 352          0.503    0.857              0.767
+    21 158          0.532    0.863              0.795
+    24  61          0.508    0.792              0.722
+    19  29          0.552    0.851              0.767
+    20  26          0.385    0.869              0.756
 
 Saved to results\stratified\predictions\ensemble_stack_m1m3\seed0\report

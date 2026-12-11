@@ -14,7 +14,9 @@ combination of them, and an evaluation package that is independent of all of the
 | M1 | `m1_features_gbm` | 72 hand-made biological features (seed matches, canonical site types, pairing beyond the seed, composition) + gradient boosting. Interpretable. |
 | M2 | `m2_cross_attention` | miRNA and target attend to each other; attention is biased by a learned score per base-pair type. |
 | M3 | `m3_complementarity_cnn` | Residual CNN on a grid of pair types (G:C, A:U, G:U wobble, mismatch) in the antiparallel orientation, plus a miRNA-position channel. |
-| M4 | `ensemble_stack` | Logistic regression on the out-of-fold predictions of M1–M3. |
+| **Main** | `ensemble_mean_m1m3` | Plain average of the M1 and M3 probabilities. Chosen with cross-validation inside the training part (docs/experiments.md E8) and named here before any test run. M1, M2 and M3 alone are kept as references. |
+
+A logistic-regression stack of M1 and M3 (`ensemble_stack_m1m3`) is reported too; it is not better than the average.
 
 References and checks: the course example network (`example_cnn`), a rule with no
 learning (`seed_rule`), and models that see only one of the two sequences
@@ -24,7 +26,7 @@ Results, decisions and the experiment log are in [`docs/`](docs).
 
 ## Setup
 
-Python 3.11+ (results produced with 3.13).
+Python 3.12+ (results produced with 3.13.1; `requirements-lock.txt` needs 3.12 or newer).
 
 ```bash
 git clone https://github.com/pkogios/mirna-target.git && cd mirna-target
@@ -32,13 +34,14 @@ python -m venv .venv && source .venv/bin/activate
 pip install torch --index-url https://download.pytorch.org/whl/cpu   # or a CUDA build
 pip install -r requirements-lock.txt     # exact versions of our results (requirements.txt: ranges)
 python scripts/download_data.py          # training file only, into data/
-python -m pytest tests -q                # about 1.5 minutes
+python -m pytest tests -q                # about 2-3 minutes
 ```
 
 ## Train and predict
 
-Early stopping looks only at a 10% stopping set carved out of the training part;
-the validation set is only predicted (docs/decisions.md D10).
+Early stopping looks only at a 10% stopping set carved out of the training part; the
+validation set is never used to stop training (D10). It was used for some design choices
+before that, which D13 lists.
 
 ```bash
 # validation predictions on the required split (20% of the training file, stratified by label)
@@ -50,23 +53,29 @@ python -m mirtar.train --model m3_complementarity_cnn --seeds 0 1 2 --oof 5 --sa
 # stricter split: validation miRNA families (seed 2-8) never appear in training
 python -m mirtar.train --model m1_features_gbm --split group
 
-# do the models gain from recognising target sites? (docs/decisions.md D11)
+# do the models gain from recognising target sites? (docs/decisions.md D11; needs both fold schemes of both models)
 python -m mirtar.train --model m1_features_gbm --oof 5 --cv split site
-python -m mirtar.site_check --models m1_features_gbm m3_complementarity_cnn
+python -m mirtar.train --model m3_complementarity_cnn --oof 5 --cv split site
+python -m mirtar.site_check --models m1_features_gbm m3_complementarity_cnn --combine m1_features_gbm m3_complementarity_cnn
 
 # main model: average of M1 and M3 (needs --oof predictions of both; writes ensemble_mean_m1m3 and ensemble_stack_m1m3)
 python -m mirtar.ensemble --models m1_features_gbm m3_complementarity_cnn --suffix _m1m3
 
-# predict with a model saved by --save, on any TSV with the columns noncodingRNA and gene
-# (the main model is the mean of the M1 and M3 predictions; the mean is taken on the probabilities)
+# predict with models saved by --save, on any TSV with the columns noncodingRNA and gene.
+# Several --model files are averaged: this is the main model (mean of the M1 and M3 probabilities).
+# --answers-out copies the label column to sample_id,label for the evaluator (if the file has one).
+python -m mirtar.train --model m1_features_gbm --save
+python -m mirtar.train --model m3_complementarity_cnn --save
 python -m mirtar.predict --model artifacts/stratified/m1_features_gbm_seed0.pkl \
-    --data data/AGO2_CLASH_Hejret2023_train.tsv.gz --prefix train --out predictions.csv
+    artifacts/stratified/m3_complementarity_cnn_seed0.pkl \
+    --data data/AGO2_CLASH_Hejret2023_train.tsv.gz --prefix train --out predictions.csv --answers-out answers.csv
+python -m mirna_eval evaluate --predictions predictions.csv --answers answers.csv --threshold 0.5
 ```
 
 Model names and hyperparameters live in [`configs/models.yaml`](configs/models.yaml).
 Training writes `results/<split>/predictions/<model>/seed<k>/validation_predictions.csv`
 and the reference files `results/<split>/validation_answers.csv` and `validation_metadata.csv`.
-On a CPU, M1 takes seconds and M2/M3 take about one minute per epoch.
+On a CPU, M1 takes seconds to a minute; M2 and M3 take about 1 minute per epoch (M3 about 14 minutes per fit). `scripts/reproduce_all.sh` lists everything needed for the numbers in `docs/experiments.md`.
 
 ## Evaluate
 
@@ -121,6 +130,10 @@ unchanged on the test set. (The shared group repository uses the fixed threshold
 The official test file is used once, after all models, hyperparameters, thresholds
 and ensemble weights are fixed and committed. Until then nothing in this
 repository downloads or reads it (`scripts/download_data.py --test` is the only way to get it).
+`scripts/final_test.sh` is the one scripted path (predict with the saved M1 and M3, average,
+score at the fixed threshold 0.5); it refuses to run without an explicit flag.
+Before the run, the commit of the frozen models is written into `docs/decisions.md` D9.
+The main model is the mean of M1 and M3; M1, M3 and the others are reported next to it.
 
 ## Repository layout
 
@@ -128,7 +141,7 @@ repository downloads or reads it (`scripts/download_data.py --test` is the only 
 mirtar/        data loading, splits, pairing rules, features, models, training, ensemble
 mirna_eval/    the independent evaluator (library + command line)
 configs/       model settings
-scripts/       data download, re-run scripts (rerun_*.sh), evaluate_all.sh, seed_variance.py
+scripts/       data download, reproduce_all.sh (the list of re-run scripts), evaluate_all.sh, seed_variance.py, final_test.sh
 hpc/           SLURM template for ARIS (not used for the results here; not tested)
 tests/         unit tests for the evaluator and the pipeline
 results/       predictions, metrics and figures (small files, committed)

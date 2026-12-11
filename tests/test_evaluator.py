@@ -118,6 +118,22 @@ def test_cluster_bootstrap_is_wider_when_rows_are_copies(data):
     assert width(clusters) > width(rows)
 
 
+def test_cluster_bootstrap_refuses_missing_labels_and_unusable_clusters(data):
+    labels, probabilities = data
+    with pytest.raises(ValueError, match="empty or missing"):
+        me.bootstrap_ci(labels, probabilities, n_boot=5, groups=np.array([None] * 10 + ["a"] * 390, dtype=object))
+    with pytest.raises(ValueError, match="at least two clusters"):
+        me.bootstrap_ci(labels, probabilities, n_boot=5, groups=np.zeros(len(labels), dtype=int))
+    with pytest.raises(ValueError, match="group labels for"):
+        me.bootstrap_ci(labels, probabilities, n_boot=5, groups=np.arange(10))
+
+
+def test_duplicated_metadata_ids_are_rejected(tmp_path):
+    pd.DataFrame({"sample_id": ["a", "a", "b"], "g": [1, 2, 3]}).to_csv(tmp_path / "m.csv", index=False)
+    with pytest.raises(me.EvaluationInputError, match="duplicated"):
+        me.load_metadata(tmp_path / "m.csv", np.array(["a", "b"]))
+
+
 def test_threshold_is_never_selected_on_test_samples(tmp_path, data):
     labels, probabilities = data
     ids = [f"test_{i}" for i in range(len(labels))]

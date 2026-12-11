@@ -22,7 +22,7 @@
   "early_stopping_on": "inner stopping set",
   "n_fit": 5889,
   "n_stop": 672,
-  "fit_seconds": 10.4,
+  "fit_seconds": 7.8,
   "history": [],
   "oof_folds": 5,
   "oof_cv": [

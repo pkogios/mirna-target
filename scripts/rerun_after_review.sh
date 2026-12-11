@@ -14,6 +14,7 @@ train() { $PYTHON -m mirtar.train "$@"; }
 
 # extra M3 seeds in the background, in their own results folders (merged below)
 for s in 1 2; do
+  [[ -d results/stratified/predictions/m3_complementarity_cnn/seed$s && -z ${REFIT_M3_SEEDS:-} ]] && continue  # already there
   train --model m3_complementarity_cnn --seeds $s --threads 4 --results-dir results_seed_tmp$s > logs/m3_seed$s.log 2>&1 &
 done
 
@@ -31,6 +32,7 @@ train --model m1_composition_only --split group --oof 5                  > logs/
 
 wait
 for s in 1 2; do   # merge the extra M3 seeds
+  [[ -d results_seed_tmp$s ]] || continue
   cp -r results_seed_tmp$s/stratified/predictions/m3_complementarity_cnn/seed$s results/stratified/predictions/m3_complementarity_cnn/
   rm -r results_seed_tmp$s
 done

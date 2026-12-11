@@ -115,6 +115,21 @@ def test_seed_sites_are_found_at_both_ends_of_the_target(start):
     assert pair_features(MIRNA, target)["seed_wc_max"] == 7
 
 
+@pytest.mark.parametrize("site, start, flank, expected", [
+    (reverse_complement(MIRNA[1:7]), 0, "G", "6mer"),
+    (reverse_complement(MIRNA[1:7]), 44, "", "6mer"),
+    (reverse_complement(MIRNA[2:8]), 0, "G", "offset-6mer"),
+    (reverse_complement(MIRNA[2:8]), 44, "", "offset-6mer"),
+    (reverse_complement(MIRNA[1:7]), 0, "A", "7mer-A1"),
+    (reverse_complement(MIRNA[1:7]), 43, "A", "7mer-A1"),
+])
+def test_six_mer_sites_are_found_at_both_ends_of_the_target(site, start, flank, expected):
+    """A 6-nt match fits in 46 registers, two more than the 7-nt seed; the end positions must work too."""
+    target = ("G" * start + site + flank + "G" * 50)[:50]
+    assert target[start:start + 6] == site
+    assert site_type(MIRNA, target) == expected
+
+
 def test_feature_groups_can_be_dropped():
     table = synthetic_pairs(6)
     everything, reduced = build_features(table), build_features(table, drop_groups=("seed", "site"))
@@ -165,10 +180,10 @@ def test_models_fit_predict_and_refit(name, minimum):
 def test_m3_learns_a_planted_seed_rule():
     """Positives carry the reverse complement of miRNA positions 1-8: M3 must find that clearly above chance."""
     from sklearn.metrics import roc_auc_score
-    table = synthetic_pairs(600)
-    train, validation = table.iloc[:480], table.iloc[480:]
-    model = build_model("m3_complementarity_cnn", seed=0, max_epochs=25, verbose=False).fit(train, validation)
-    assert roc_auc_score(validation["label"], model.predict_proba(validation)) > 0.8
+    table = synthetic_pairs(700)
+    train, stopping, held_out = table.iloc[:480], table.iloc[480:580], table.iloc[580:]  # held_out chose nothing
+    model = build_model("m3_complementarity_cnn", seed=0, max_epochs=25, verbose=False).fit(train, stopping)
+    assert roc_auc_score(held_out["label"], model.predict_proba(held_out)) > 0.8
 
 
 def test_single_sequence_models_cannot_see_the_interaction():

@@ -32,14 +32,14 @@ def load_pairs(path, prefix: str) -> pd.DataFrame:
     return table
 
 
-def validate_pairs(table: pd.DataFrame) -> None:
+def validate_pairs(table: pd.DataFrame, check_duplicates: bool = True) -> None:
     if not table["mirna"].str.fullmatch(f"[ACGT]{{{MIN_MIRNA_LENGTH},{MAX_MIRNA_LENGTH}}}").all():
         raise ValueError(f"miRNA sequences must be {MIN_MIRNA_LENGTH}-{MAX_MIRNA_LENGTH} nt of A/C/G/T")
     if not table["target"].str.fullmatch(f"[ACGT]{{{TARGET_LENGTH}}}").all():
         raise ValueError(f"target sequences must be exactly {TARGET_LENGTH} nt of A/C/G/T")
     if "label" in table and not set(table["label"].unique()) <= {0, 1}:
         raise ValueError("labels must be 0 or 1")
-    if table.duplicated(["mirna", "target"]).any():
+    if check_duplicates and table.duplicated(["mirna", "target"]).any():
         raise ValueError("duplicated miRNA-target pairs")
 
 

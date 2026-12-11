@@ -11,6 +11,6 @@
   "early_stopping_on": null,
   "n_fit": 6561,
   "n_stop": 0,
-  "fit_seconds": 3.5,
+  "fit_seconds": 1.4,
   "history": []
 }

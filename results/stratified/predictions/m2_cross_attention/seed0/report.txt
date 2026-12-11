@@ -15,10 +15,10 @@ balanced_accuracy 0.7043  0.6821   0.7270
 
 By site_type: 6 group(s) with >= 20 samples (metrics are NaN where a group has a single class)
       group    n  positive_rate  roc_auc  balanced_accuracy
-       none 1376          0.422    0.741              0.695
+       none 1374          0.421    0.740              0.695
     7mer-m8   69          0.942    0.846              0.790
+offset-6mer   62          0.903    0.771              0.643
        8mer   60          1.000      NaN                NaN
-offset-6mer   60          0.900    0.765              0.639
        6mer   39          0.923    0.556              0.556
     7mer-A1   24          0.875    0.667              0.619
 

@@ -12,13 +12,13 @@
     "colsample_bytree": 0.7,
     "reg_lambda": 1.0
   },
-  "best_rounds": 577,
+  "best_rounds": 402,
   "n_train": 6561,
   "n_validation": 1579,
   "early_stopping_on": "inner stopping set",
   "n_fit": 5889,
   "n_stop": 672,
-  "fit_seconds": 21.2,
+  "fit_seconds": 7.6,
   "history": [],
   "oof_folds": 5,
   "oof_cv": [

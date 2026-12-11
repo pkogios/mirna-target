@@ -1,6 +1,6 @@
 # One entry per model name. `kind` selects the class; the rest are its arguments.
-# These are first, untuned settings. Any tuning must use validation data only and
-# be recorded in docs/experiments.md.
+# These are first, untuned settings (no hyperparameter search was run). Anything chosen
+# by looking at validation scores is recorded in docs/decisions.md D13.
 
 # --- M1: biological features + gradient boosting ---------------------------------
 m1_features_gbm:
@@ -80,6 +80,7 @@ m1_composition_only:    # M1 with composition features only
   subsample: 0.8
   subsample_freq: 1
   colsample_bytree: 0.7
+# The M2/M3 variants below are not in results/ (not run again after D10; run them to reproduce E5).
 m2_bias_only:           # M2 with the convolutional bias but without pairing in the values
   kind: neural
   network: cross_attention

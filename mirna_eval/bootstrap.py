@@ -12,19 +12,29 @@ import pandas as pd
 from .metrics import METRIC_NAMES, compute_metrics
 
 
-def _group_index(groups) -> list[np.ndarray]:
-    groups = np.asarray(groups)
-    return [np.flatnonzero(groups == g) for g in pd.unique(groups)]
+def _group_index(groups, labels) -> list[np.ndarray]:
+    """Row numbers of every group. Refuses missing group labels (those rows would belong to no group and
+    drop out of every resample) and a single cluster."""
+    groups = pd.Series(np.asarray(groups, dtype=object))
+    if len(groups) != len(labels):
+        raise ValueError(f"{len(groups)} group labels for {len(labels)} samples")
+    if groups.isna().any() or (groups.astype(str).str.strip() == "").any():
+        raise ValueError("group labels must not be empty or missing")
+    members = [np.flatnonzero((groups == g).to_numpy()) for g in pd.unique(groups)]
+    if len(members) < 2:
+        raise ValueError("cluster bootstrap needs at least two clusters")
+    return members
 
 
 def _resample_indices(labels: np.ndarray, rng: np.random.Generator, members: list[np.ndarray] | None = None) -> np.ndarray:
     """Rows drawn with replacement. Rows alone: inside each class, so both classes are always present.
     With ``members`` (row numbers of each group): whole groups are drawn until both classes are present."""
     if members is not None:
-        while True:
+        for _ in range(1000):
             idx = np.concatenate([members[i] for i in rng.integers(0, len(members), len(members))])
             if 0 < labels[idx].sum() < len(idx):
                 return idx
+        raise ValueError("could not draw a cluster resample containing both classes (1000 attempts)")
     positives, negatives = np.flatnonzero(labels == 1), np.flatnonzero(labels == 0)
     return np.concatenate([
         rng.choice(positives, size=len(positives), replace=True),
@@ -37,7 +47,7 @@ def bootstrap_ci(labels, probabilities, threshold: float = 0.5, n_boot: int = 10
     """Point estimate and percentile confidence interval for every metric (``groups``: cluster bootstrap)."""
     labels, probabilities = np.asarray(labels, dtype=int), np.asarray(probabilities, dtype=float)
     rng = np.random.default_rng(seed)
-    members = None if groups is None else _group_index(groups)
+    members = None if groups is None else _group_index(groups, labels)
     point = compute_metrics(labels, probabilities, threshold)
     samples = np.empty((n_boot, len(METRIC_NAMES)))
     for b in range(n_boot):
@@ -65,7 +75,7 @@ def paired_bootstrap(labels, probabilities_a, probabilities_b, threshold_a: floa
     labels = np.asarray(labels, dtype=int)
     a, b = np.asarray(probabilities_a, dtype=float), np.asarray(probabilities_b, dtype=float)
     rng = np.random.default_rng(seed)
-    members = None if groups is None else _group_index(groups)
+    members = None if groups is None else _group_index(groups, labels)
     point_a, point_b = compute_metrics(labels, a, threshold_a), compute_metrics(labels, b, threshold_b)
     deltas = np.empty((n_boot, len(metrics)))
     for i in range(n_boot):

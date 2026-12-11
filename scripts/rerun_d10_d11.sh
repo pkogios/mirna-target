@@ -15,8 +15,8 @@ train() { $PYTHON -m mirtar.train "$@"; }
 # fast models first (seconds each)
 train --model m1_features_gbm --oof 5 --cv split site            > logs/m1_stratified.log 2>&1
 train --model m1_features_gbm --split group --oof 5               > logs/m1_group.log 2>&1
-train --model m1_no_seed                                          > logs/m1_no_seed_stratified.log 2>&1
-train --model m1_no_seed --split group                            > logs/m1_no_seed_group.log 2>&1
+train --model m1_without_seed_and_site                                          > logs/m1_without_seed_and_site_stratified.log 2>&1
+train --model m1_without_seed_and_site --split group                            > logs/m1_without_seed_and_site_group.log 2>&1
 train --model m1_composition_only                                 > logs/m1_composition_only.log 2>&1
 
 # neural models, three at a time

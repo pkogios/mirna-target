@@ -1,8 +1,9 @@
 # Experiment log
 
 All numbers are **validation** results (no test data has been downloaded).
-ROC-AUC with 95% bootstrap interval from `mirna_eval` (rows resampled), model
-seed 0, one run each unless stated. Reproduce a row with
+ROC-AUC with a 95% bootstrap interval from `mirna_eval` that resamples whole
+miRNAs (`comparison.csv`; rows of one miRNA are not independent), model seed 0,
+one run each unless stated. Reproduce a row with
 `python -m mirtar.train --model <name> [--split group]` followed by
 `bash scripts/evaluate_all.sh <split>`; `scripts/rerun_*.sh` repeat whole batches.
 
@@ -14,8 +15,8 @@ miRNA seed family shared between the two sides.
 (1) Early stopping used to look at the validation set; it now uses an inner
 stopping set (D10, E7). (2) A review found that M1 never searched the last of
 the 44 possible seed registers of the target (the 7-nt seed match fits in 44
-positions, the code used 43) and that its seed features therefore missed matches
-at the very 5' end of a target (D12, E7). Everything that depends on M1 or on the
+positions, the code used 43) and, in a second round, that 6-nt matches were
+also missed at the ends of the target (D12, E7). Everything that depends on M1 or on the
 stopping rule was run again; the numbers below are the current ones, the files
 under `results/` are the current files. The older numbers of E3-E6 are not kept
 (they describe models that no longer exist); `git log` has them. The M2
@@ -59,31 +60,31 @@ negatives; measured on the training part with the current code: 22.3% and 1.3%),
 
 | Variant | stratified | group |
 |---|---|---|
-| `m1_features_gbm` (all features) | 0.866 [0.845, 0.883] | 0.848 [0.805, 0.882] |
+| `m1_features_gbm` (all features) | 0.868 [0.848, 0.884] | 0.848 [0.804, 0.883] |
 | `m1_without_seed_and_site` (drops the `seed_` and `site_` groups) | 0.866 [0.846, 0.882] | 0.846 [0.803, 0.880] |
 | `m1_composition_only` | 0.711 [0.681, 0.737] | 0.700 [0.655, 0.733] |
 
-- Dropping the seed and site features changes nothing (0.866 against 0.866).
+- Dropping the seed and site features changes nothing (0.868 against 0.866).
   This is **not** a seed-free model: the `ext_` features (pairing beyond the seed,
   measured along the best seed register) and the `glob_` features that mention
   the seed register stay in. What the ablation shows is that the `glob_`
-  features (longest Watson-Crick stretch anywhere, best diagonal) carry the
-  signal and cover seed matches as a special case. SHAP per feature group of
-  the final M1 (`results/stratified/interpretation/`, descriptive only):
-  glob 1.69, comp 0.57, seed 0.33, ext 0.16, site 0.13; top feature
-  `glob_longest_wc_run`.
-- Composition alone reaches 0.71 (stratified) and 0.70 (group). Trees can
-  combine miRNA and target composition (a G-rich miRNA with a C-rich target), and
-  composition also identifies the miRNA. Checked with out-of-fold predictions
-  inside the training part (5 folds): 0.718 with the usual folds, 0.737 with
-  site-grouped folds, 0.678 with miRNA-family-grouped folds. It does not lose
-  anything when similar sites are held out, so it is not a site-memorising
-  shortcut; the lower value with held-out miRNA families says that part of it is
-  knowing the miRNA.
-- By site type (stratified, M1): pairs with no canonical site are 85% of
-  validation and are the hard part (ROC-AUC 0.826). The 8mer row has only
+  features (longest Watson-Crick stretch anywhere, best diagonal) are enough to
+  reach the same score; it does not show that seed matches are unimportant.
+  SHAP per feature group of the final M1 (`results/stratified/interpretation/`,
+  descriptive only): glob 1.70, comp 0.58, seed 0.34, ext 0.16, site 0.12; top
+  feature `glob_longest_wc_run`.
+- Composition alone reaches 0.71 (stratified) and 0.70 (group). Out-of-fold
+  predictions inside the training part (5 folds) give 0.718 with the usual
+  folds, 0.737 with site-grouped folds and 0.679 with miRNA-family-grouped
+  folds. It does not lose anything when similar sites are held out, so it does
+  not depend on recognising sites. It does lose when whole miRNA families are held
+  out; this fits composition carrying some information about which miRNA it is,
+  but those folds also differ in other ways, so this is a hint, not a proof.
+- By site type (stratified, M1): pairs with no canonical site are 84% of
+  validation and are the hard part (ROC-AUC 0.828). The 8mer row has only
   positives, so its ROC-AUC is undefined (shown as empty).
-- Seed variance (E9): five model seeds give 0.8660, sd 0.0013.
+- Seed variance (E9): five model seeds give 0.8658 (sd 0.0011); seed 0, the one
+  used everywhere else, is the best of the five (0.8675).
 
 ## E4. M3: complementarity CNN
 
@@ -96,8 +97,8 @@ ROC-AUC on the training part: 0.855-0.868 (usual folds). M3 loses more than M1
 on unseen miRNA families (0.837 against 0.848 on `group`).
 Input-gradient saliency of the final M3 follows diagonals of the pair grid;
 averaged over validation positives it peaks at miRNA positions 6-7 (1.55-1.57
-times uniform; seed positions 2-8 average 1.36), although the network was never
-told where the seed is. This is a description of one trained network, not a test
+times uniform; seed positions 2-8 average 1.36), although the network was given the position of each miRNA nucleotide
+(an input channel) but never told where the seed is. This is a description of one trained network, not a test
 of what the model "knows". Regenerate with `python -m mirtar.interpret`.
 
 ## E5. M2: cross-attention (weaker than expected)
@@ -116,26 +117,28 @@ question in `decisions.md`.
 
 | Combination | stratified | group |
 |---|---|---|
-| mean of M1 and M3 (**main model**) | **0.872** [0.851, 0.889] | **0.855** [0.813, 0.890] |
-| stack of M1 and M3 | 0.872 [0.851, 0.889] | 0.854 [0.813, 0.889] |
+| mean of M1 and M3 (**main model**) | **0.8725** [0.852, 0.890] | **0.8534** [0.810, 0.889] |
+| stack of M1 and M3 | 0.8728 [0.852, 0.890] | 0.8535 [0.810, 0.889] |
 
 Paired comparisons of the mean of M1 and M3 with the others, resampling whole
-miRNAs (`mirna_eval compare --cluster-by mirna`, reference fixed in advance,
-2,000 draws; `results/<split>/comparison/paired_tests.csv`):
+miRNAs (`mirna_eval compare --cluster-by mirna`, 1,000 draws,
+`results/<split>/comparison/paired_tests.csv`). They are descriptive: the main
+model was named after seeing validation scores (D13), and 40 comparisons are
+printed without a correction for that.
 
 | mean of M1 and M3 minus | stratified | group |
 |---|---|---|
-| M1 | +0.006 [0.000, 0.011], p = 0.046 | +0.006 [-0.002, 0.016], p = 0.12 |
-| M3 | +0.012 [0.007, 0.018], p = 0.002 | +0.017 [0.008, 0.026], p = 0.002 |
-| stack of M1 and M3 | -0.0003 [-0.001, 0.0005], p = 0.46 | +0.0002 [-0.002, 0.003], p = 0.86 |
+| M1 | +0.005 [-0.001, 0.010], p = 0.09 | +0.005 [-0.003, 0.014], p = 0.18 |
+| M3 | +0.013 [0.008, 0.019], p = 0.002 | +0.016 [0.007, 0.023], p = 0.002 |
+| stack of M1 and M3 | -0.0003 [-0.001, 0.0005], p = 0.42 | -0.0001 [-0.003, 0.003], p = 0.97 |
 
-- Honest reading: the mean is clearly better than M3, but only a little better
-  than M1, and on the `group` split the difference to M1 is within the noise.
-  The row-level bootstrap used before gave intervals that were too narrow
-  (rows of one miRNA are not independent); the numbers above replace it.
+- Honest reading: on validation the mean is clearly better than M3, but its
+  advantage over M1 (about 0.005) cannot be told apart from noise, on either
+  split. The case for the mean rests on E8: inside the training part it is
+  better than M1 and than M3 in every one of the 5 folds, under both fold schemes.
 - The plain mean is not worse than the stack and has no fitted weights.
-- The main model was named after looking at validation scores (E6 of the
-  first version of this log), then re-checked without validation labels in E8.
+- The row-level bootstrap used in the first version of this log gave intervals
+  that were too narrow; the numbers above replace it.
 
 ## E7. Protocol changes of 2026-12-11 and what they did to the numbers
 
@@ -147,27 +150,30 @@ library versions of this run reproduce the old M1 exactly with the old protocol
 at once (10% fewer fitting rows, and a stopping set of unseen sites instead of
 the validation set), so this does not separate the two causes.
 
-**D12: all 44 seed registers.** M1 now searches the 44 positions where a 7-nt
-seed match fits inside the 50-nt target (before: 43). It changes M1's features
-at the 5' end of the target only; M1 moved by 0.002 ROC-AUC (0.868 -> 0.866,
-about the size of the seed noise, E9) and the main model by 0.001 (0.873 -> 0.872). M3 and M2
-do not use these features and were not changed by D12.
+**D12: seed matches at the ends of the target.** M1 now searches the 44
+positions where a 7-nt seed match fits inside the 50-nt target (before: 43),
+and the 46 positions where a 6-nt match (positions 2-7 or 3-8) fits. A match
+at the very end of the target was missed before. This changes the features of a few
+rows only; the validation ROC-AUC of M1 did not move beyond the seed noise
+(0.868 after D10, 0.868 now) and neither did that of the main model
+(0.873 and 0.873). The `site_type` of a few validation rows changed. M3 and M2
+do not use these features and were not run again for D12.
 
 Validation ROC-AUC, stratified: before D10 -> after D10 -> now (after D12).
 
 | Model | before D10 | after D10 | now | group: before D10 -> now |
 |---|---|---|---|---|
-| M1 `m1_features_gbm` | 0.867 | 0.868 | 0.866 | 0.850 -> 0.848 |
+| M1 `m1_features_gbm` | 0.867 | 0.868 | 0.868 | 0.850 -> 0.848 |
 | M3 `m3_complementarity_cnn` | 0.871 | 0.860 | 0.860 | 0.834 -> 0.837 |
 | M2 `m2_cross_attention` | 0.772 | 0.755 | 0.755 | – |
 | example CNN | 0.805 | 0.801 | 0.801 | 0.805 -> 0.754 |
-| mean of M1 and M3 | 0.880 | 0.873 | 0.872 | 0.855 -> 0.855 |
+| mean of M1 and M3 | 0.880 | 0.873 | 0.873 | 0.855 -> 0.853 |
 
 - Early stopping on validation had flattered the neural models by 0.01-0.02:
   part of their old score came from stopping at the best epoch for the validation
   set itself. They now stop earlier (M3 after 4 epochs instead of 8), because the
   stopping set holds unseen sites. The order of M1 and M3 on `stratified` is
-  reversed (M3 was 0.003 above M1, now 0.006 below). The example CNN loses 0.004
+  reversed (M3 was 0.003 above M1, now 0.008 below). The example CNN loses 0.004
   on `stratified` and 0.051 on `group`.
 - The ablation `m1_no_seed` was renamed `m1_without_seed_and_site` because it
   does not remove the seed information completely (E3).
@@ -184,9 +190,9 @@ Out-of-fold ROC-AUC inside the training part, 5 folds, mean (sd)
 
 | Model | usual folds | site-grouped folds | drop |
 |---|---|---|---|
-| M1 | 0.857 (0.013) | 0.857 (0.008) | 0.000 |
+| M1 | 0.855 (0.014) | 0.857 (0.010) | -0.002 |
 | M3 | 0.858 (0.006) | 0.855 (0.008) | 0.003 |
-| mean of M1 and M3 | 0.869 (0.008) | 0.867 (0.008) | 0.001 |
+| mean of M1 and M3 | 0.868 (0.009) | 0.868 (0.009) | 0.000 |
 
 - Rule of D11 (a drop of more than 0.02 = gains from site memorisation): no
   model crosses it. This is a practical rule, not a test: five folds with an sd of
@@ -198,7 +204,7 @@ Out-of-fold ROC-AUC inside the training part, 5 folds, mean (sd)
   validation slices below exist.
 - **Main model, re-checked inside the training part:** the plain mean of M1 and
   M3 beats each of the two models in every one of the 5 folds, in both schemes
-  (by 0.004-0.020 ROC-AUC per fold). The mean has no fitted weights. The same
+  (by 0.003-0.021 ROC-AUC per fold). The mean has no fitted weights. The same
   out-of-fold numbers served for the choice and are reported here, so they are
   not an independent estimate of the final score.
 
@@ -208,8 +214,8 @@ models were fitted on (similar sites; the stopping set does not count as seen;
 
 | Model | all (1628) | site seen (1122, 41% positive) | new site (506, 71% positive) |
 |---|---|---|---|
-| mean of M1 and M3 | 0.872 | 0.865 | 0.888 |
-| M1 | 0.866 | 0.861 | 0.876 |
+| mean of M1 and M3 | 0.873 | 0.866 | 0.888 |
+| M1 | 0.867 | 0.864 | 0.877 |
 | M3 | 0.860 | 0.850 | 0.884 |
 | example CNN | 0.801 | 0.797 | 0.822 |
 | M2 | 0.755 | 0.750 | 0.772 |
@@ -224,30 +230,32 @@ models were fitted on (similar sites; the stopping set does not count as seen;
   contain, and the new-site slice is small. They are a report, not a test.
 - Validation ROC-AUC with 95% intervals over rows and over groups of similar
   validation sites (`validation_site_bootstrap.csv`, 2,000 draws): mean of M1
-  and M3 0.872, rows [0.854, 0.889], site groups [0.854, 0.889]. They are nearly
+  and M3 0.8725, rows [0.855, 0.890], site groups [0.855, 0.890]. They are nearly
   the same for every model, because the 1,628 rows fall into 1,387 site groups. They are
   intervals of single AUCs, not of differences; paired intervals over miRNAs are
   in E6 (rows that share a miRNA, 98.6%, are not independent).
 
 Saved models (`artifacts/<split>/<model>_seed0.pkl`, not in git) reproduce the
 saved validation predictions of M1, M3 and their mean exactly, and the chain
-predict -> mean -> `mirna_eval evaluate --threshold 0.5` runs (ROC-AUC 0.8718 at threshold 0.5; verified again after D12).
+predict -> mean -> `mirna_eval evaluate --threshold 0.5` runs (ROC-AUC 0.8725 at threshold 0.5; verified after D12). `mirtar.predict` takes several `--model` files and averages them.
 
 ## E9. Seed variance (`python scripts/seed_variance.py`, `results/<split>/seed_variance.csv`)
 The data split is fixed; only the model seed changes. Validation ROC-AUC:
 
 | Model | seeds | mean | sd | range |
 |---|---|---|---|---|
-| M1, stratified | 5 | 0.8660 | 0.0013 | 0.8641-0.8677 |
+| M1, stratified | 5 | 0.8658 | 0.0011 | 0.8647-0.8675 |
 | M3, stratified | 3 | 0.8591 | 0.0023 | 0.8566-0.8611 |
-| mean of M1 and M3, stratified (same seed) | 3 | 0.8720 | 0.0015 | 0.8706-0.8736 |
-| M1, group | 5 | 0.8461 | 0.0012 | 0.8450-0.8482 |
+| mean of M1 and M3, stratified (same seed) | 3 | 0.8716 | 0.0018 | 0.8695-0.8728 |
+| M1, group | 5 | 0.8460 | 0.0015 | 0.8444-0.8482 |
 
-Seed noise (sd 0.001-0.002) is smaller than the gap between M1 and M3 (0.006) and
-about as large as the gap between the mean and M1 on the `group` split (0.006
-for the single seed 0; sd across seeds of the mean not measured there). M3 on
-`group` and M2 have one seed only. The split-level uncertainty (E6) is larger than
-the seed noise.
+Seed noise (sd 0.001-0.002) is smaller than the gap between M1 and M3 (0.007) and
+a little smaller than the gap between the mean and M1 (0.005-0.006), so that gap is
+not a seed artefact; but it is not distinguishable from the sampling noise of
+the validation set (E6). The five M1 seeds share the same stopping set, so
+this sd understates the variation of a different split. Seed 0, used for all
+other tables, is the best of the five M1 seeds. M3 on `group` and M2 have one
+seed only.
 
 ## Not done yet
 - M2 on the `group` split, M2 out-of-fold predictions, several seeds for M3 on `group` and for M2.

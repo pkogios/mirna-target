@@ -17,7 +17,7 @@ example CNN and the ensembles are kept below as a record only. The M2 ablations
 (`m2_bias_only`, `m2_scalar_bias`) and the three-model ensembles were not run
 again and their result files were removed (about 25 min per M2 run on a CPU).
 
-## E1. Is there a shortcut in the synthetic negatives? (no)
+## E1. Is there a shortcut in the synthetic negatives? (not in either sequence alone; see E8)
 
 | Model | sees | stratified | group |
 |---|---|---|---|
@@ -30,6 +30,13 @@ of how negatives were built: 82% (stratified) / 86% (group) of validation
 negatives use a target that is a positive in training, paired with another
 miRNA. A model that memorises "this target binds" is therefore wrong on purpose.
 Consequence: a model can only succeed by looking at the pair.
+
+Correction (2026-12-11): this does not mean the labels carry no shortcut at all.
+Whether a validation site was seen in fitting is itself informative (seen sites
+are mostly negatives, new sites mostly positives): the yes/no "new site" alone
+gives a validation ROC-AUC well above 0.5 (E8). A model that learned "seen site
+-> negative" would profit from it on our random validation split and lose on the
+official test set (new chromosome-1 sites). E8 checks whether our models do.
 
 ## E2. Reference points
 
@@ -140,54 +147,90 @@ from the protocol. Validation ROC-AUC [95% CI] (`results/<split>/comparison/comp
 | M2 `m2_cross_attention` | 0.772 | 0.755 [0.733, 0.778] | – | – | 10 (was 17) |
 | example CNN | 0.805 | 0.801 [0.778, 0.823] | 0.805 | 0.754 [0.730, 0.777] | 10 |
 | mean of M1 and M3 | 0.880 | **0.873** [0.856, 0.889] | 0.855 | **0.853** [0.835, 0.872] | – |
-| stack of M1 and M3 | 0.879 | 0.874 [0.857, 0.889] | 0.855 | 0.853 [0.835, 0.872] | – |
+| stack of M1 and M3 | 0.879 | 0.874 [0.856, 0.889] | 0.855 | 0.853 [0.835, 0.873] | – |
 
 - M1 does not change: its stopping point barely matters for gradient boosting.
 - The neural models lose 0.01-0.02 on `stratified`: part of their old score came
   from stopping at the best epoch for the validation set itself. They now stop
   earlier (M3 after 4 epochs), because the stopping set holds unseen sites.
-- The ranking is unchanged: mean of M1 and M3 > M1 > M3 > example CNN > M2.
+- The order of M1 and M3 on `stratified` is reversed (M3 was 0.003 above M1,
+  now 0.008 below); the rest of the order is unchanged: mean of M1 and M3 > M1 >
+  M3 > example CNN > M2. The example CNN loses 0.004 on `stratified` but 0.052
+  on `group`.
+- The new protocol changes two things at once (10% fewer fitting rows, and a
+  stopping set of unseen sites instead of the validation set), so this table
+  does not separate the two causes of the drop or of the earlier stopping.
 
-## E8. Do the models gain from recognising target sites? (no; D11, 2026-12-11)
+## E8. Do the models gain from recognising target sites? (no sign of it; D11, 2026-12-11)
 `python -m mirtar.site_check --models m1_features_gbm m3_complementarity_cnn m2_cross_attention example_cnn ensemble_mean_m1m3 --combine m1_features_gbm m3_complementarity_cnn`
--> `results/stratified/site_check/`.
+-> `results/stratified/site_check/`. Every out-of-fold model stops early on its
+own stopping set inside its own fitting rows (D8, `scripts/rerun_oof_folds.sh`);
+the fold of each row is stored next to its prediction, and both models were
+checked to use the same folds. This version replaces a first one in which the
+fold models reused the rounds of the main run (Codex review, 2026-12-11); the
+conclusions did not change, the numbers moved by at most 0.005.
 
 Out-of-fold ROC-AUC inside the training part, 5 folds, mean (sd)
 (`cv_schemes.csv`, `combination_cv_folds.csv`):
 
 | Model | usual folds | site-grouped folds | drop |
 |---|---|---|---|
-| M1 | 0.857 (0.013) | 0.859 (0.011) | -0.002 |
-| M3 | 0.854 (0.005) | 0.850 (0.006) | 0.004 |
-| mean of M1 and M3 | 0.866 (0.009) | 0.866 (0.008) | 0.000 |
+| M1 | 0.857 (0.014) | 0.858 (0.011) | -0.002 |
+| M3 | 0.859 (0.006) | 0.855 (0.008) | 0.003 |
+| mean of M1 and M3 | 0.869 (0.008) | 0.868 (0.009) | 0.001 |
 
-- Rule of D11 (a drop of more than 0.02 = gains from site memorisation): **no
-  model gains from recognising sites.** Their scores hold when no similar site
-  of the held-out fold was seen in fitting.
-- **Main model, chosen inside the training part:** the plain mean of M1 and M3
-  beats both models in the out-of-fold folds, in both schemes (0.866 against
-  0.857 / 0.854 usual, 0.866 against 0.859 / 0.850 site-grouped). It has no
-  fitted weights, so this out-of-fold score is honest. This choice uses no
-  validation label (the Nov. choice in E6 did).
+- Rule of D11 (a drop of more than 0.02 = gains from site memorisation): no
+  model crosses it. This is a practical rule, not a test: the site-grouped folds
+  also differ from the usual ones in which pairs they hold out, and five folds
+  give a rough estimate. What it shows is that M1 and M3 score the same when no
+  similar site of the held-out rows was seen in fitting. M2 and the example CNN
+  have no out-of-fold predictions; for them only the validation slices below exist.
+- **Main model, re-checked inside the training part:** the plain mean of M1 and
+  M3 beats each of the two models in every one of the 5 folds, in both schemes
+  (by 0.004-0.021 ROC-AUC per fold; 0.869 against 0.857 / 0.859 with usual folds,
+  0.868 against 0.858 / 0.855 site-grouped). The mean has no fitted weights.
+  This confirms, without validation labels, the choice first made on validation
+  in E6; the same out-of-fold numbers serve for the choice and for this report,
+  so they are not an independent estimate of the final score.
 
-Validation rows split by whether their site is in the training part (similar
-sites; `validation_slices.csv`, report only):
+Validation rows split by whether their site occurs among the 5,860 rows the
+models were fitted on (similar sites; the stopping set does not count as seen;
+`validation_slices.csv`, report only):
 
-| Model | all (1628) | site in train (1263, 41% positive) | new site (365, 84% positive) |
+| Model | all (1628) | site seen (1122, 41% positive) | new site (506, 71% positive) |
 |---|---|---|---|
-| mean of M1 and M3 | 0.873 | 0.874 | 0.866 |
-| M1 | 0.868 | 0.870 | 0.861 |
-| M3 | 0.860 | 0.858 | 0.852 |
-| example CNN | 0.801 | 0.800 | 0.836 |
-| M2 | 0.755 | 0.753 | 0.764 |
+| mean of M1 and M3 | 0.873 | 0.867 | 0.887 |
+| M1 | 0.868 | 0.865 | 0.873 |
+| M3 | 0.860 | 0.850 | 0.884 |
+| example CNN | 0.801 | 0.797 | 0.822 |
+| M2 | 0.755 | 0.751 | 0.773 |
+| yes/no "new site" alone | 0.632 | – | – |
 
-- The share of positives differs strongly between the slices (41% and 84%), so
-  "site seen in training" alone carries label information; within each slice the
-  models rank pairs about equally well. With `exact` instead of `similar` sites
-  the numbers move by less than 0.005 (same file). The new-site slice is small
-  and its rows are not independent: differences of a few hundredths are noise.
+- Whether a site was seen in fitting carries label information on its own
+  (ROC-AUC 0.632; 0.647 with identical sites only), because the negatives reuse
+  sites that are positives for other miRNAs (E1). A model that exploited it
+  would score higher on seen sites. Ours do not: every model scores the same or
+  higher on new sites. With `exact` instead of `similar` sites the numbers move
+  by less than 0.01 (same file).
+- The slices differ in their share of positives and in which miRNAs and sites
+  they contain, and the new-site slice is small, so the differences between the
+  slices are uncertain; they are a report, not a test.
+
+Validation ROC-AUC with 95% bootstrap intervals over rows and over groups of
+similar validation sites (`validation_site_bootstrap.csv`, 2,000 draws): mean
+of M1 and M3 0.873, rows [0.856, 0.890], site groups [0.855, 0.890]. The two
+kinds of interval are nearly the same for every model, because the 1,628
+validation rows fall into 1,387 site groups, so few validation rows share a
+site. Rows that share a miRNA (98.6%) are not resampled together: those
+intervals are still somewhat too narrow.
+
+Saved models (`artifacts/<split>/<model>_seed0.pkl`, not in git) reproduce the
+saved validation predictions of M1, M3 and their mean exactly (largest
+difference 0.0), and the chain predict -> mean -> `mirna_eval evaluate
+--threshold 0.5` runs (ROC-AUC 0.8732).
 
 ## Not done yet
 - M2 on the `group` split, M2 out-of-fold predictions, and several seeds per model.
+- A bootstrap that resamples miRNAs and sites together (two-way clustering).
 - Hyperparameter tuning (all settings are first guesses).
 - The final test evaluation.

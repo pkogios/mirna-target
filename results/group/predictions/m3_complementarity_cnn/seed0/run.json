@@ -23,7 +23,7 @@
   "early_stopping_on": "inner stopping set",
   "n_fit": 5889,
   "n_stop": 672,
-  "fit_seconds": 812.6,
+  "fit_seconds": 849.6,
   "history": [
     {
       "epoch": 1,

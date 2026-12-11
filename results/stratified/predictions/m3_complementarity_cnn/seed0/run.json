@@ -23,7 +23,7 @@
   "early_stopping_on": "inner stopping set",
   "n_fit": 5860,
   "n_stop": 652,
-  "fit_seconds": 805.1,
+  "fit_seconds": 847.0,
   "history": [
     {
       "epoch": 1,
@@ -88,7 +88,6 @@
   ],
   "oof_folds": 5,
   "oof_cv": [
-    "split",
-    "site"
+    "split"
   ]
 }

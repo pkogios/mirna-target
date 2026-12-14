@@ -33,7 +33,11 @@ def _threshold(args) -> float:
     return _valid_threshold(args.threshold)
 
 
-def _load(predictions_path, answers):
+def _load(predictions_path, answers, allow_test=False):
+    """Align predictions with the answers; official test samples (sample_id 'test_<row>') need --allow-test."""
+    if not allow_test and answers["sample_id"].astype(str).str.startswith("test_").any():
+        raise EvaluationInputError("these are official test samples (sample_id starts with 'test_'): "
+                                   "scoring them is a single joint step, pass --allow-test only for that run")
     return align(load_predictions(predictions_path), answers)
 
 
@@ -50,7 +54,7 @@ def _clusters(args, ids):
 
 
 def evaluate(args) -> None:
-    ids, labels, probabilities = _load(args.predictions, load_answers(args.answers))
+    ids, labels, probabilities = _load(args.predictions, load_answers(args.answers), args.allow_test)
     threshold = _threshold(args)
     clusters = _clusters(args, ids)
     table = bootstrap_ci(labels, probabilities, threshold, n_boot=args.n_boot, seed=args.seed, groups=clusters)
@@ -107,7 +111,7 @@ def compare(args) -> None:
         name, path = item.split("=", 1)
         if name in models:
             raise EvaluationInputError(f"model name '{name}' is given twice")
-        ids, labels, models[name] = _load(path, answers)
+        ids, labels, models[name] = _load(path, answers, args.allow_test)
     clusters = _clusters(args, ids)
 
     def threshold_of(name):
@@ -179,6 +183,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--by", nargs="*", help="metadata columns to break down by (default: all)")
     sub.add_argument("--min-group", type=int, default=20)
     sub.add_argument("--cluster-by", help="metadata column; bootstrap whole clusters instead of single rows")
+    sub.add_argument("--allow-test", action="store_true",
+                     help="accept official test samples (only for the single joint final test run)")
     sub.set_defaults(run=evaluate)
 
     sub = commands.add_parser("select-threshold", help="choose a decision threshold on validation data")
@@ -199,6 +205,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--cluster-by", help="metadata column; bootstrap whole clusters instead of single rows")
     sub.add_argument("--sort-by", default="roc_auc", choices=list(HIGHER_IS_BETTER))
     sub.add_argument("--title", default="")
+    sub.add_argument("--allow-test", action="store_true",
+                     help="accept official test samples (only for the single joint final test run)")
     sub.set_defaults(run=compare)
     return parser
 

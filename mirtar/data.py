@@ -33,6 +33,8 @@ def load_pairs(path, prefix: str) -> pd.DataFrame:
 
 
 def validate_pairs(table: pd.DataFrame, check_duplicates: bool = True) -> None:
+    if table[["mirna", "target"]].isna().any().any():
+        raise ValueError("missing (empty) miRNA or target sequences")
     if not table["mirna"].str.fullmatch(f"[ACGT]{{{MIN_MIRNA_LENGTH},{MAX_MIRNA_LENGTH}}}").all():
         raise ValueError(f"miRNA sequences must be {MIN_MIRNA_LENGTH}-{MAX_MIRNA_LENGTH} nt of A/C/G/T")
     if not table["target"].str.fullmatch(f"[ACGT]{{{TARGET_LENGTH}}}").all():

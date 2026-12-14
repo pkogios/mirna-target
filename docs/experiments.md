@@ -74,6 +74,8 @@ negatives; measured on the training part with the current code: 22.3% and 1.4%),
   SHAP per feature group of the final M1 (`results/stratified/interpretation/`,
   descriptive only): glob 1.70, comp 0.58, seed 0.34, ext 0.16, site 0.12; top
   feature `glob_longest_wc_run`.
+- The `glob_best_diagonal_wc` feature looks only at placements where the miRNA and the target overlap by at
+  least 8 nt (a shorter overlap at the end of the target cannot hold a seed); it is not "the best pairing anywhere".
 - Composition alone reaches 0.71 (stratified) and 0.70 (group). Out-of-fold
   predictions inside the training part (5 folds) give 0.718 with the usual
   folds, 0.737 with site-grouped folds and 0.679 with miRNA-family-grouped

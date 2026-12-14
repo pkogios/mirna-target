@@ -133,7 +133,7 @@ group repository); nothing is chosen on the test set.
 The official test file is used once, after all models, hyperparameters, thresholds
 and ensemble weights are fixed and committed. Until then nothing in this
 repository downloads or reads it (`scripts/download_data.py --test` is the only way to get it).
-`scripts/final_test.sh` is the one scripted path (predict with the saved M1 and M3, average,
+`mirna_eval` and `mirtar.predict` refuse official test samples (`sample_id` or prefix `test`) unless `--allow-test` is given. `scripts/final_test.sh` is the one scripted path (predict with the saved M1 and M3, average,
 score at the fixed threshold 0.5); it refuses to run without an explicit flag.
 Before the run, the commit of the frozen models is written into `docs/decisions.md` D9.
 The main model is the mean of M1 and M3; M1, M3 and the others are reported next to it.

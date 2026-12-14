@@ -1,33 +1,34 @@
-m3_complementarity_cnn: 1628 samples, 817 positive, threshold 0.5838
+m3_complementarity_cnn: 1628 samples, 817 positive, threshold 0.6251
            metric  value  ci_low  ci_high
-          roc_auc 0.8706  0.8539   0.8873
-average_precision 0.8844  0.8662   0.9019
-         log_loss 0.4449  0.4173   0.4721
-            brier 0.1436  0.1329   0.1537
-              ece 0.0211  0.0190   0.0466
-         accuracy 0.7942  0.7746   0.8133
-balanced_accuracy 0.7946  0.7749   0.8136
-        precision 0.8597  0.8353   0.8815
-           recall 0.7050  0.6744   0.7344
-      specificity 0.8841  0.8619   0.9026
-               f1 0.7747  0.7515   0.7976
-              mcc 0.5985  0.5598   0.6368
+          roc_auc 0.8596  0.8420   0.8773
+average_precision 0.8706  0.8497   0.8897
+         log_loss 0.4715  0.4477   0.4940
+            brier 0.1540  0.1447   0.1631
+              ece 0.0526  0.0453   0.0701
+         accuracy 0.7856  0.7666   0.8047
+balanced_accuracy 0.7860  0.7670   0.8050
+        precision 0.8482  0.8247   0.8736
+           recall 0.6977  0.6659   0.7271
+      specificity 0.8742  0.8508   0.8977
+               f1 0.7656  0.7420   0.7885
+              mcc 0.5808  0.5441   0.6183
 
-By site_type: 5 group(s) with >= 20 samples and both classes
+By site_type: 6 group(s) with >= 20 samples (metrics are NaN where a group has a single class)
       group    n  positive_rate  roc_auc  balanced_accuracy
-       none 1376          0.422    0.830              0.742
-    7mer-m8   69          0.942    0.731              0.625
-offset-6mer   60          0.900    0.892              0.741
-       6mer   39          0.923    0.935              0.806
-    7mer-A1   24          0.875    0.794              0.667
+       none 1374          0.421    0.817              0.731
+    7mer-m8   69          0.942    0.742              0.500
+offset-6mer   62          0.903    0.783              0.833
+       8mer   60          1.000      NaN                NaN
+       6mer   39          0.923    0.944              0.819
+    7mer-A1   24          0.875    0.698              0.619
 
-By mirna_length: 6 group(s) with >= 20 samples and both classes
+By mirna_length: 6 group(s) with >= 20 samples (metrics are NaN where a group has a single class)
  group   n  positive_rate  roc_auc  balanced_accuracy
-    22 981          0.503    0.880              0.811
-    23 352          0.503    0.860              0.779
-    21 158          0.532    0.859              0.768
-    24  61          0.508    0.798              0.740
-    19  29          0.552    0.865              0.767
-    20  26          0.385    0.881              0.838
+    22 981          0.503    0.873              0.800
+    23 352          0.503    0.838              0.762
+    21 158          0.532    0.848              0.781
+    24  61          0.508    0.794              0.690
+    19  29          0.552    0.894              0.798
+    20  26          0.385    0.869              0.788
 
-Saved to results/stratified/predictions/m3_complementarity_cnn/seed0/report
+Saved to results\stratified\predictions\m3_complementarity_cnn\seed0\report

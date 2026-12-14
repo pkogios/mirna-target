@@ -1,6 +1,6 @@
 """M4: combine the predictions of several models.
 
-    python -m mirtar.ensemble --models m1_features_gbm m2_cross_attention m3_complementarity_cnn
+    python -m mirtar.ensemble --models m1_features_gbm m3_complementarity_cnn --suffix _m1m3
 
 Two combinations are written, each as an ordinary predictions file:
 

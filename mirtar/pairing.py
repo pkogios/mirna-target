@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .data import MAX_MIRNA_LENGTH, TARGET_LENGTH
+from .data import MAX_MIRNA_LENGTH, MIN_MIRNA_LENGTH, TARGET_LENGTH
 
 PAD, A, C, G, T = 0, 1, 2, 3, 4
 TOKEN = {"A": A, "C": C, "G": G, "T": T}
@@ -38,7 +38,7 @@ def encode_table(table) -> tuple[np.ndarray, np.ndarray]:
     mirna = np.zeros((len(table), MAX_MIRNA_LENGTH), dtype=np.int64)
     target = np.zeros((len(table), TARGET_LENGTH), dtype=np.int64)
     for row, (m, t) in enumerate(zip(table["mirna"], table["target"])):
-        if not 1 <= len(m) <= MAX_MIRNA_LENGTH or len(t) != TARGET_LENGTH:
+        if not MIN_MIRNA_LENGTH <= len(m) <= MAX_MIRNA_LENGTH or len(t) != TARGET_LENGTH:
             raise ValueError("Unexpected sequence length; inputs are never truncated silently.")
         mirna[row, :len(m)] = encode_sequence(m)
         target[row] = encode_sequence(t)[::-1]

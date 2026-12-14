@@ -255,17 +255,17 @@ class NeuralModel(PairModel):
                 outputs.append(self.net(mirna[batch].to(self.device), target[batch].to(self.device)).cpu())
         return torch.cat(outputs)
 
-    def fit(self, train, validation=None):
+    def fit(self, train, stopping=None):
         torch.manual_seed(self.seed)
         generator = torch.Generator().manual_seed(self.seed)
         self.net = NETWORKS[self.network](**self.network_args).to(self.device)
         optimizer = torch.optim.AdamW(self.net.parameters(), lr=self.learning_rate, weight_decay=self.weight_decay)
         mirna, target = self._tensors(train)
         labels = torch.tensor(train["label"].to_numpy(), dtype=torch.float32)
-        early_stopping = validation is not None and self.rounds is None
+        early_stopping = stopping is not None and self.rounds is None
         if early_stopping:
-            validation_inputs = self._tensors(validation)
-            validation_labels = torch.tensor(validation["label"].to_numpy(), dtype=torch.float32)
+            stopping_inputs = self._tensors(stopping)
+            stopping_labels = torch.tensor(stopping["label"].to_numpy(), dtype=torch.float32)
         epochs = self.max_epochs if early_stopping else (self.rounds or self.max_epochs)
         best_loss, best_state, self.best_rounds, self.history = float("inf"), None, epochs, []
         for epoch in range(1, epochs + 1):
@@ -284,8 +284,8 @@ class NeuralModel(PairModel):
                 total += loss.item() * len(rows)
             record = {"epoch": epoch, "train_loss": total / len(labels)}
             if early_stopping:
-                loss = F.binary_cross_entropy_with_logits(self._logits(*validation_inputs), validation_labels).item()
-                record["validation_loss"] = loss
+                loss = F.binary_cross_entropy_with_logits(self._logits(*stopping_inputs), stopping_labels).item()
+                record["stopping_loss"] = loss  # loss on the inner stopping set, never on validation
                 if loss < best_loss:
                     best_loss, self.best_rounds = loss, epoch
                     best_state = deepcopy(self.net.state_dict())

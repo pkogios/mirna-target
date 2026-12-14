@@ -46,7 +46,8 @@ def test_only_sequences_and_label_are_loaded(tmp_path):
     assert list(table["sample_id"]) == ["train_0", "train_1"]
 
 
-@pytest.mark.parametrize("mirna, target", [("ACGN", "A" * 50), ("ACGT", "A" * 49), ("A" * 29, "A" * 50)])
+@pytest.mark.parametrize("mirna, target", [("ACGN" * 3, "A" * 50), ("ACGT" * 3, "A" * 49), ("A" * 29, "A" * 50),
+                                           ("A" * 7, "A" * 50)])  # 7 nt: no complete seed (positions 2-8)
 def test_invalid_sequences_are_rejected(mirna, target):
     with pytest.raises(ValueError):
         data.validate_pairs(pd.DataFrame({"mirna": [mirna], "target": [target], "label": [1]}))
@@ -65,7 +66,8 @@ def test_splits_are_reproducible_and_disjoint():
     assert not set(splits.seed_family(train["mirna"])) & set(splits.seed_family(validation["mirna"]))
 
 
-def test_stratified_split_equals_the_example_notebook():
+def test_stratified_split_follows_the_rule_of_the_example_notebook():
+    """The rule is `groupby('label').sample(frac=0.20, random_state=42)`; this test mirrors it, it does not read the notebook."""
     table = synthetic_pairs(400)
     expected = table.groupby("label").sample(frac=0.20, random_state=42)
     _, validation = splits.split_train_validation(table, "stratified")
@@ -73,14 +75,14 @@ def test_stratified_split_equals_the_example_notebook():
 
 
 def test_pair_grid_is_antiparallel_and_padded():
-    table = pd.DataFrame({"mirna": ["GATG"], "target": [target_with("", 0, "C")[:46] + "TATC"]})
+    table = pd.DataFrame({"mirna": ["GATGCCCC"], "target": [target_with("", 0, "C")[:46] + "TATC"]})
     mirna, target = encode_table(table)
     grid = pair_grid(mirna, target)[0]
     assert grid.shape == (28, 50)
     # target read 3'->5' is C,T,A,T,...: G:C, A:U, U:A, then G:U wobble on the diagonal
     assert [grid[i, i] for i in range(4)] == [PAIR_GC, PAIR_AU, PAIR_AU, PAIR_GU]
     assert grid[0, 1] == PAIR_GU and grid[1, 0] == PAIR_MISMATCH
-    assert (grid[4:] == PAIR_PAD).all() and (grid[:4] != PAIR_PAD).all()
+    assert (grid[8:] == PAIR_PAD).all() and (grid[:8] != PAIR_PAD).all()
 
 
 @pytest.mark.parametrize("site, flank_a, expected", [
@@ -104,6 +106,34 @@ def test_features_of_a_perfect_site():
     assert none["site_6mer"] == 0 and none["seed_wc_max"] <= 2
 
 
+@pytest.mark.parametrize("start", [0, 1, 42, 43])
+def test_seed_sites_are_found_at_both_ends_of_the_target(start):
+    """The 7-nt seed match fits in 44 registers; every one of them has to be searched."""
+    site = reverse_complement(MIRNA[1:8])
+    target = target_with(site, start, "G")
+    assert len(target) == 50 and target[start:start + 7] == site
+    assert site_type(MIRNA, target) in ("7mer-m8", "8mer")
+    assert pair_features(MIRNA, target)["seed_wc_max"] == 7
+
+
+@pytest.mark.parametrize("site, start, flank, expected", [
+    (reverse_complement(MIRNA[1:7]), 0, "G", "6mer"),
+    (reverse_complement(MIRNA[1:7]), 44, "", "6mer"),
+    (reverse_complement(MIRNA[2:8]), 0, "G", "offset-6mer"),
+    (reverse_complement(MIRNA[2:8]), 44, "", "offset-6mer"),
+    (reverse_complement(MIRNA[1:7]), 0, "A", "7mer-A1"),
+    (reverse_complement(MIRNA[1:7]), 43, "A", "7mer-A1"),
+])
+def test_six_mer_sites_are_found_at_both_ends_of_the_target(site, start, flank, expected):
+    """A 6-nt match fits in 46 registers, two more than the 7-nt seed; the end positions must work too."""
+    target = ("G" * start + site + flank + "G" * 50)[:50]
+    assert target[start:start + 6] == site
+    assert site_type(MIRNA, target) == expected
+    counts = pair_features(MIRNA, target)  # the features count the same sites, not only the label
+    key = {"6mer": "site_6mer", "offset-6mer": "site_offset_6mer", "7mer-A1": "site_7mer_a1"}[expected]
+    assert counts[key] >= 1
+
+
 def test_feature_groups_can_be_dropped():
     table = synthetic_pairs(6)
     everything, reduced = build_features(table), build_features(table, drop_groups=("seed", "site"))
@@ -115,7 +145,7 @@ def test_feature_groups_can_be_dropped():
 
 
 @pytest.mark.parametrize("name", list(NETWORKS))
-def test_networks_ignore_padding_and_batch_order(name):
+def test_networks_do_not_depend_on_batch_order_or_batch_size(name):
     torch.manual_seed(0)
     net = NETWORKS[name]().eval()
     mirna, target = map(torch.from_numpy, encode_table(synthetic_pairs(8)))
@@ -134,8 +164,8 @@ def test_attention_map_is_a_distribution_over_the_target():
 
 @pytest.mark.parametrize("name, minimum", [
     ("m1_features_gbm", 0.95), ("seed_rule", 0.95),
-    # two epochs on 480 pairs only check that training, early stopping and refitting run
-    ("m2_cross_attention", 0.0), ("m3_complementarity_cnn", 0.0), ("example_cnn", 0.0),
+    # two epochs on 480 pairs only check that training, early stopping and refitting run (no accuracy claim)
+    ("m2_cross_attention", None), ("m3_complementarity_cnn", None), ("example_cnn", None),
 ])
 def test_models_fit_predict_and_refit(name, minimum):
     from sklearn.metrics import roc_auc_score
@@ -145,9 +175,19 @@ def test_models_fit_predict_and_refit(name, minimum):
     model = build_model(name, seed=0, **overrides).fit(train, validation)
     probabilities = model.predict_proba(validation)
     assert probabilities.shape == (120,) and ((probabilities >= 0) & (probabilities <= 1)).all()
-    assert roc_auc_score(validation["label"], probabilities) > minimum
+    if minimum is not None:
+        assert roc_auc_score(validation["label"], probabilities) > minimum
     refit = build_model(name, seed=0, rounds=max(model.best_rounds, 1), **overrides).fit(train)
     assert refit.predict_proba(validation).shape == (120,)
+
+
+def test_m3_learns_a_planted_seed_rule():
+    """Positives carry the reverse complement of miRNA positions 1-8: M3 must find that clearly above chance."""
+    from sklearn.metrics import roc_auc_score
+    table = synthetic_pairs(700)
+    train, stopping, held_out = table.iloc[:480], table.iloc[480:580], table.iloc[580:]  # held_out chose nothing
+    model = build_model("m3_complementarity_cnn", seed=0, max_epochs=25, verbose=False).fit(train, stopping)
+    assert roc_auc_score(held_out["label"], model.predict_proba(held_out)) > 0.8
 
 
 def test_single_sequence_models_cannot_see_the_interaction():

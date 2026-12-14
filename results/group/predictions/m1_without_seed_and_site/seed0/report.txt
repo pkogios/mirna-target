@@ -1,0 +1,32 @@
+m1_without_seed_and_site: 1579 samples, 794 positive, threshold 0.5729
+           metric  value  ci_low  ci_high
+          roc_auc 0.8458  0.8272   0.8661
+average_precision 0.8655  0.8484   0.8833
+         log_loss 0.4815  0.4522   0.5086
+            brier 0.1579  0.1468   0.1683
+              ece 0.0364  0.0279   0.0590
+         accuracy 0.7752  0.7568   0.7967
+balanced_accuracy 0.7756  0.7573   0.7972
+        precision 0.8321  0.8085   0.8559
+           recall 0.6927  0.6637   0.7254
+      specificity 0.8586  0.8357   0.8803
+               f1 0.7560  0.7337   0.7815
+              mcc 0.5587  0.5219   0.6012
+
+By site_type: 6 group(s) with >= 20 samples (metrics are NaN where a group has a single class)
+      group    n  positive_rate  roc_auc  balanced_accuracy
+       none 1318          0.424    0.804              0.725
+    7mer-m8   72          0.917    0.631              0.500
+       8mer   69          1.000      NaN                NaN
+offset-6mer   46          0.783    0.744              0.600
+       6mer   42          0.857    0.787              0.486
+    7mer-A1   32          0.875    0.741              0.625
+
+By mirna_length: 4 group(s) with >= 20 samples (metrics are NaN where a group has a single class)
+ group   n  positive_rate  roc_auc  balanced_accuracy
+    22 808          0.512    0.832              0.753
+    23 486          0.496    0.876              0.821
+    21 157          0.484    0.861              0.787
+    19 105          0.495    0.825              0.723
+
+Saved to results\group\predictions\m1_without_seed_and_site\seed0\report

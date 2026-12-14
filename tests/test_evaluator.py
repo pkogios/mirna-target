@@ -94,13 +94,66 @@ def test_paired_bootstrap_detects_a_real_difference(data):
     assert same.loc["roc_auc", "difference"] == 0 and same.loc["roc_auc", "p_value"] == 1
 
 
-def test_group_breakdown_skips_small_and_single_class_groups(data):
+def test_group_breakdown_skips_small_groups_and_keeps_single_class_ones_visible(data):
     labels, probabilities = data
     groups = np.array(["big"] * 340 + ["one_class"] * 40 + ["tiny"] * 20, dtype=object)
     labels = labels.copy()
     labels[340:380] = 1
     table = me.metrics_by_group(labels, probabilities, groups, min_size=30)
-    assert list(table["group"]) == ["big"] and table["n"].iloc[0] == 340
+    assert list(table["group"]) == ["big", "one_class"] and table["n"].iloc[0] == 340
+    one_class = table[table["group"] == "one_class"].iloc[0]
+    assert one_class["positive_rate"] == 1 and np.isnan(one_class["roc_auc"])
+
+
+def test_cluster_bootstrap_is_wider_when_rows_are_copies(data):
+    labels, probabilities = data
+    labels, probabilities = labels[:100], probabilities[:100]
+    groups = np.repeat(np.arange(10), 10)
+    labels = np.repeat(labels[:10], 10)
+    probabilities = np.repeat(probabilities[:10], 10)
+    labels[:20], labels[20:30] = 1, 0  # both classes present
+    rows = me.bootstrap_ci(labels, probabilities, n_boot=300, seed=1)
+    clusters = me.bootstrap_ci(labels, probabilities, n_boot=300, seed=1, groups=groups)
+    width = lambda t: float((t["ci_high"] - t["ci_low"])[t["metric"] == "roc_auc"].iloc[0])
+    assert width(clusters) > width(rows)
+
+
+def test_cluster_bootstrap_refuses_missing_labels_and_unusable_clusters(data):
+    labels, probabilities = data
+    with pytest.raises(ValueError, match="empty or missing"):
+        me.bootstrap_ci(labels, probabilities, n_boot=5, groups=np.array([None] * 10 + ["a"] * 390, dtype=object))
+    with pytest.raises(ValueError, match="at least two clusters"):
+        me.bootstrap_ci(labels, probabilities, n_boot=5, groups=np.zeros(len(labels), dtype=int))
+    with pytest.raises(ValueError, match="group labels for"):
+        me.bootstrap_ci(labels, probabilities, n_boot=5, groups=np.arange(10))
+
+
+def test_duplicated_metadata_ids_are_rejected(tmp_path):
+    pd.DataFrame({"sample_id": ["a", "a", "b"], "g": [1, 2, 3]}).to_csv(tmp_path / "m.csv", index=False)
+    with pytest.raises(me.EvaluationInputError, match="duplicated"):
+        me.load_metadata(tmp_path / "m.csv", np.array(["a", "b"]))
+
+
+def test_bad_thresholds_names_and_clusters_exit_with_code_2(tmp_path, data):
+    labels, probabilities = data
+    predictions, answers = write(tmp_path, labels, probabilities, "p")
+    base = ["--answers", str(answers), "--n-boot", "5"]
+    assert main(["evaluate", "--predictions", str(predictions), "--threshold", "nan", *base]) == 2
+    assert main(["evaluate", "--predictions", str(predictions), "--threshold", "1.5", *base]) == 2
+    assert main(["compare", "--predictions", f"m={predictions}", f"m={predictions}", *base]) == 2
+    metadata = tmp_path / "meta.csv"
+    pd.DataFrame({"sample_id": [f"s_{i}" for i in range(len(labels))], "one": 1}).to_csv(metadata, index=False)
+    assert main(["compare", "--predictions", f"m={predictions}", f"n={predictions}", *base,
+                 "--metadata", str(metadata), "--cluster-by", "one"]) == 2   # a single cluster
+
+
+def test_threshold_is_never_selected_on_test_samples(tmp_path, data):
+    labels, probabilities = data
+    ids = [f"test_{i}" for i in range(len(labels))]
+    pd.DataFrame({"sample_id": ids, "label": labels}).to_csv(tmp_path / "a.csv", index=False)
+    pd.DataFrame({"sample_id": ids, "probability": probabilities}).to_csv(tmp_path / "p.csv", index=False)
+    code = main(["select-threshold", "--predictions", str(tmp_path / "p.csv"), "--answers", str(tmp_path / "a.csv")])
+    assert code == 2
 
 
 def test_order_of_rows_does_not_matter(tmp_path, data):
@@ -147,3 +200,8 @@ def test_command_line_end_to_end(tmp_path, data):
                  "--out", str(tmp_path / "cmp"), "--n-boot", "50"]) == 0
     comparison = pd.read_csv(tmp_path / "cmp" / "comparison.csv")
     assert list(comparison["model"]) == ["good", "worse"]
+    # the reference of the paired tests is the first model listed, not the best one
+    assert main(["compare", "--answers", str(answers), "--predictions", f"worse={worse}", f"good={predictions}",
+                 "--metadata", str(metadata), "--cluster-by", "half", "--out", str(tmp_path / "cmp2"), "--n-boot", "50"]) == 0
+    paired = pd.read_csv(tmp_path / "cmp2" / "paired_tests.csv")
+    assert set(paired["a_model"]) == {"worse"} and set(paired["b_model"]) == {"good"}

@@ -1,5 +1,5 @@
 {
-  "threshold": 0.612895131111145,
+  "threshold": 0.6292052865028381,
   "criterion": "balanced_accuracy",
   "selected_on": "results/group/validation_answers.csv"
 }

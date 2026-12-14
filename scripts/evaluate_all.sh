@@ -4,6 +4,10 @@
 #   bash scripts/evaluate_all.sh [stratified|group] [seed]
 #
 # Uses only the independent evaluator (mirna_eval) on files in results/.
+# Paired tests compare every model with the main model (REFERENCE: the mean of M1 and M3, a choice
+# made after validation scores were seen, so the tests are descriptive; decisions.md D13), bootstrapping whole miRNAs (--cluster-by mirna) because rows of one miRNA are not
+# independent. The thresholds here are chosen on validation per model and only matter for the
+# thresholded metrics; ROC-AUC and average precision do not use them.
 set -euo pipefail
 SPLIT=${1:-stratified}
 SEED=${2:-0}
@@ -27,4 +31,5 @@ done
 
 $PYTHON -m mirna_eval compare --answers "$R/validation_answers.csv" \
     --predictions "${predictions[@]}" --thresholds "${thresholds[@]}" \
-    --title "Validation ($SPLIT split)" --out "$R/comparison" ${REFERENCE:+--reference "$REFERENCE"}
+    --metadata "$R/validation_metadata.csv" --cluster-by mirna \
+    --title "Validation ($SPLIT split)" --out "$R/comparison" --reference "${REFERENCE:-ensemble_mean_m1m3}"

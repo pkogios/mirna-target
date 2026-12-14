@@ -16,9 +16,10 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from .data import TARGET_LENGTH
 from .pairing import A, C, G, PAIR_AU, PAIR_GC, PAIR_GU, PAIR_TABLE, T, encode_sequence
 
-SEED_OFFSETS = 43  # registers in which miRNA positions 2-8 fit inside the 50-nt target
+SEED_OFFSETS = TARGET_LENGTH - 7 + 1  # 44 registers in which the 7 seed positions fit inside the 50-nt target
 FEATURE_GROUPS = ("seed", "site", "ext", "glob", "comp")
 SITE_TYPES = ("8mer", "7mer-m8", "7mer-A1", "6mer", "offset-6mer", "none")
 
@@ -48,22 +49,38 @@ def _seed_profile(wc: np.ndarray):
     return per_position.sum(0), per_position[:6].sum(0), per_position[1:].sum(0)
 
 
+def _six_mer_registers(wc: np.ndarray, t: np.ndarray):
+    """Complete 6-nt seed matches (positions 2-7 and 3-8) and the A opposite miRNA position 1.
+
+    A 6-nt match fits in more places than the 7-nt seed: registers -1 .. 44 (46 of them) instead of
+    0 .. 43. Register c puts miRNA position 2 on target column c (reversed target). Columns outside
+    the target count as no pair, so a complete match is only found where it really fits.
+    Returns three boolean arrays over the 46 registers: seed6, offset6, a1.
+    """
+    padded = np.pad(wc, ((0, 0), (1, 1)))
+    registers = np.arange(TARGET_LENGTH - 6 + 2)
+    per_position = np.stack([padded[1 + k, registers + k] for k in range(7)])
+    a1 = np.concatenate([[False, False], t[:TARGET_LENGTH - 6] == A])  # register c: A at column c - 1
+    return per_position[:6].all(0), per_position[1:].all(0), a1
+
+
 def site_type(mirna: str, target: str) -> str:
     """Strongest canonical seed site of the miRNA in the target (TargetScan hierarchy)."""
     m, t = encode_sequence(mirna), encode_sequence(target)[::-1]
     pairs = PAIR_TABLE[m[:, None], t[None, :]]
     wc = (pairs == PAIR_GC) | (pairs == PAIR_AU)
-    seed7, seed6, offset6 = _seed_profile(wc)
+    seed7, _, _ = _seed_profile(wc)
     a1 = np.concatenate([[False], t[:SEED_OFFSETS - 1] == A])
+    seed6, offset6, a1_six = _six_mer_registers(wc, t)
     if ((seed7 == 7) & a1).any():
         return "8mer"
     if (seed7 == 7).any():
         return "7mer-m8"
-    if ((seed6 == 6) & a1).any():
+    if (seed6 & a1_six).any():
         return "7mer-A1"
-    if (seed6 == 6).any():
+    if seed6.any():
         return "6mer"
-    if (offset6 == 6).any():
+    if offset6.any():
         return "offset-6mer"
     return "none"
 
@@ -98,19 +115,20 @@ def pair_features(mirna: str, target: str) -> dict:
 
     # --- canonical site types and site context ---------------------------------------------
     a1 = np.concatenate([[False], t[:SEED_OFFSETS - 1] == A])
-    f["site_6mer"] = (seed6 == 6).sum()
+    seed6_ext, offset6_ext, a1_six = _six_mer_registers(wc, t)
+    f["site_6mer"] = seed6_ext.sum()
     f["site_7mer_m8"] = (seed7 == 7).sum()
-    f["site_7mer_a1"] = ((seed6 == 6) & a1).sum()
+    f["site_7mer_a1"] = (seed6_ext & a1_six).sum()
     f["site_8mer"] = ((seed7 == 7) & a1).sum()
-    f["site_offset_6mer"] = (offset6 == 6).sum()
+    f["site_offset_6mer"] = offset6_ext.sum()
     f["site_a1_at_best"] = int(a1[best])
-    f["site_position"] = (49 - best) / 49  # where the seed match ends in the 5'->3' target
+    f["site_position"] = (TARGET_LENGTH - 1 - best) / (TARGET_LENGTH - 1)  # where the seed match ends in the 5'->3' target
     flank = t[max(0, best - 10): best + 18]
     f["site_flank_au"] = np.isin(flank, (A, T)).mean()
 
     # --- pairing beyond the seed, same ungapped register -----------------------------------
     shift = best - 1
-    rows = np.arange(max(0, -shift), min(length, 50 - shift))
+    rows = np.arange(max(0, -shift), min(length, TARGET_LENGTH - shift))
     diagonal = pairs[rows, rows + shift]
     diagonal_wc = (diagonal == PAIR_GC) | (diagonal == PAIR_AU)
     for name, low, high in (("central", 8, 12), ("supp", 12, 16), ("tail", 16, 99)):
@@ -130,9 +148,9 @@ def pair_features(mirna: str, target: str) -> dict:
     f["glob_longest_pair_run"] = runs_any.max()
     f["glob_run_mirna_start"] = end_i - longest + 1
     f["glob_run_in_seed"] = int(end_i - longest + 1 <= 7 and end_i >= 1)
-    f["glob_run_target_position"] = (49 - end_j) / 49
+    f["glob_run_target_position"] = (TARGET_LENGTH - 1 - end_j) / (TARGET_LENGTH - 1)
     f["glob_runs_ge6"] = (runs_wc == 6).sum()
-    traces = np.array([np.trace(wc, offset=d) for d in range(-(length - 8), 43)])
+    traces = np.array([np.trace(wc, offset=d) for d in range(-(length - 8), SEED_OFFSETS - 1)])
     f["glob_best_diagonal_wc"] = traces.max()
     f["glob_best_diagonal_is_seed_register"] = int(np.argmax(traces) - (length - 8) == shift)
     f["glob_wc_density"] = wc.mean()

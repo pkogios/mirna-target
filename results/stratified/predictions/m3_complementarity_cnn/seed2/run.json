@@ -1,0 +1,94 @@
+{
+  "model": "m3_complementarity_cnn",
+  "split": "stratified",
+  "seed": 2,
+  "settings": {
+    "kind": "neural",
+    "network": "complementarity_cnn",
+    "channels": 32,
+    "dilations": [
+      1,
+      2,
+      1
+    ],
+    "dropout": 0.2,
+    "learning_rate": 0.001,
+    "weight_decay": 0.01,
+    "max_epochs": 40,
+    "patience": 8
+  },
+  "best_rounds": 5,
+  "n_train": 6512,
+  "n_validation": 1628,
+  "early_stopping_on": "inner stopping set",
+  "n_fit": 5860,
+  "n_stop": 652,
+  "fit_seconds": 762.3,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.6993250833436491,
+      "stopping_loss": 0.7121521830558777
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.6231072548306436,
+      "stopping_loss": 0.5334190130233765
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.5374660951489068,
+      "stopping_loss": 0.5159069895744324
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.5071933441194658,
+      "stopping_loss": 0.5474985241889954
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.49028648003783243,
+      "stopping_loss": 0.5005098581314087
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.4661286233228221,
+      "stopping_loss": 0.5096044540405273
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.4640734922153551,
+      "stopping_loss": 0.5019585490226746
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.4419550488426417,
+      "stopping_loss": 0.5187806487083435
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.42700523079051905,
+      "stopping_loss": 0.5568347573280334
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.42754836294024473,
+      "stopping_loss": 0.523006796836853
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.4153249627494161,
+      "stopping_loss": 0.5316669344902039
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.39902006700990955,
+      "stopping_loss": 0.5220243334770203
+    },
+    {
+      "epoch": 13,
+      "train_loss": 0.3804910862812003,
+      "stopping_loss": 0.5260053873062134
+    }
+  ]
+}

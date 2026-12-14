@@ -89,7 +89,10 @@ def load_metadata(path, sample_ids: np.ndarray) -> pd.DataFrame:
     table = pd.read_csv(path, dtype={"sample_id": str})
     if "sample_id" not in table.columns:
         raise EvaluationInputError(f"{path}: missing column 'sample_id'")
-    table = table.drop_duplicates("sample_id").set_index("sample_id")
+    duplicated = table["sample_id"][table["sample_id"].duplicated()].unique()
+    if len(duplicated):
+        raise EvaluationInputError(f"{path}: {len(duplicated)} duplicated sample_id(s), e.g. {list(duplicated[:3])}")
+    table = table.set_index("sample_id")
     absent = set(sample_ids) - set(table.index)
     if absent:
         raise EvaluationInputError(f"{path}: no metadata for {len(absent)} sample(s)")

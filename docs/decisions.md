@@ -111,7 +111,7 @@ ablations and the ensembles were run again (E7).
 ## D13. What the validation set was and was not used for (stated honestly)
 Not used to stop training (D10) or to fit ensemble weights (D8). It *was* used,
 before D10 and the review, to look at scores while designing: it showed that M2
-underfits and led to two redesigns of M2, it suggested the plain mean of M1 and
+fits poorly and led to two redesigns of M2, it suggested the plain mean of M1 and
 M3 as the main model (E6), and the decision thresholds of `threshold.json`
 are chosen on it (D7). So validation scores are not a clean estimate of
 the final score. What protects the final test: the main model (mean of M1 and M3)
@@ -126,7 +126,7 @@ same data. They resample miRNAs together, which is the part that makes them
 honest about the dependence between rows.
 
 ## Open questions for the team
-- M2 underfits (experiments E5). Keep it as a documented weaker model, try a
+- M2 fits poorly (experiments E5; cause unknown). Keep it as a documented weaker model, try a
   learning-rate schedule / longer training on ARIS, or replace it?
 - Add RNA duplex energy (ViennaRNA) to M1? Needs an extra dependency.
 - Pretrained RNA language model embeddings as a fourth model (stretch goal).

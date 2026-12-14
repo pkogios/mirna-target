@@ -67,8 +67,10 @@ def write_references(out: Path, train: pd.DataFrame, validation: pd.DataFrame) -
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--model", required=True, help="name in configs/models.yaml")
-    parser.add_argument("--split", default="stratified", choices=SPLITS)
-    parser.add_argument("--seeds", type=int, nargs="+", default=[0], help="model seeds (the data split is fixed)")
+    parser.add_argument("--split", default="stratified", choices=SPLITS,
+                        help="stratified = the required split, 20%% per label, seed 42 (the shared validation set); "
+                             "group = an extra, stricter diagnostic (no miRNA seed family on both sides), NOT the shared validation set")
+    parser.add_argument("--seeds", type=int, nargs="+", default=[0], help="model seeds (the data split is always seed 42; seed 0 is the main run, more seeds measure the noise)")
     parser.add_argument("--oof", type=int, default=0, metavar="K", help="also write K-fold out-of-fold predictions for the training part")
     parser.add_argument("--cv", nargs="+", default=["split"], choices=CV_SCHEMES,
                         help="fold schemes for --oof: 'split' (folds of the split) and/or 'site' (similar sites kept together)")

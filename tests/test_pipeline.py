@@ -10,6 +10,7 @@ from mirtar.features import build_features, pair_features, site_type
 from mirtar.models import build_model, load_config
 from mirtar.models.neural import NETWORKS
 from mirtar.pairing import PAIR_AU, PAIR_GC, PAIR_GU, PAIR_MISMATCH, PAIR_PAD, encode_table, pair_grid
+from mirtar.testing import synthetic_pairs
 
 COMPLEMENT = str.maketrans("ACGT", "TGCA")
 MIRNA = "TGAGGTAGTAGGTTGTATAGTT"  # let-7a
@@ -21,20 +22,6 @@ def reverse_complement(sequence):
 
 def target_with(site, position=20, filler="C"):
     return (filler * position + site + filler * 50)[:50]
-
-
-def synthetic_pairs(n=240, seed=0):
-    """Positives contain the reverse complement of miRNA positions 1-8; negatives are random."""
-    rng = np.random.default_rng(seed)
-    rows = []
-    for i in range(n):
-        mirna = "".join(rng.choice(list("ACGT"), rng.integers(18, 25)))
-        target = "".join(rng.choice(list("ACGT"), 50))
-        if i % 2:
-            start = rng.integers(0, 42)
-            target = target[:start] + reverse_complement(mirna[:8]) + target[start + 8:]
-        rows.append({"sample_id": f"train_{i}", "mirna": mirna, "target": target, "label": i % 2})
-    return pd.DataFrame(rows)
 
 
 def test_only_sequences_and_label_are_loaded(tmp_path):
@@ -51,6 +38,15 @@ def test_only_sequences_and_label_are_loaded(tmp_path):
 def test_invalid_sequences_are_rejected(mirna, target):
     with pytest.raises(ValueError):
         data.validate_pairs(pd.DataFrame({"mirna": [mirna], "target": [target], "label": [1]}))
+
+
+def test_missing_sequences_are_rejected():
+    table = pd.DataFrame({"mirna": ["ACGT" * 5, None], "target": ["A" * 50, "C" * 50], "label": [1, 0]})
+    with pytest.raises(ValueError, match="missing"):
+        data.validate_pairs(table)
+    table = pd.DataFrame({"mirna": ["ACGT" * 5, "ACGT" * 5], "target": ["A" * 50, None], "label": [1, 0]})
+    with pytest.raises(ValueError, match="missing"):
+        data.validate_pairs(table)
 
 
 def test_splits_are_reproducible_and_disjoint():

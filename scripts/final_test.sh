@@ -27,10 +27,10 @@ git diff --quiet && git diff --cached --quiet || { echo "uncommitted changes: ru
 echo "test file sha256: $(sha256sum "$TEST" | cut -d' ' -f1)  commit: $(git rev-parse HEAD)  (write both into docs/decisions.md D9)"
 mkdir -p "$OUT"
 $PYTHON -m mirtar.predict --model $A/m1_features_gbm_seed0.pkl $A/m3_complementarity_cnn_seed0.pkl \
-    --data "$TEST" --prefix test --out $OUT/main_predictions.csv --answers-out $OUT/answers.csv
-$PYTHON -m mirtar.predict --model $A/m1_features_gbm_seed0.pkl --data "$TEST" --prefix test --out $OUT/m1_predictions.csv
-$PYTHON -m mirtar.predict --model $A/m3_complementarity_cnn_seed0.pkl --data "$TEST" --prefix test --out $OUT/m3_predictions.csv
+    --data "$TEST" --prefix test --allow-test --out $OUT/main_predictions.csv --answers-out $OUT/answers.csv
+$PYTHON -m mirtar.predict --model $A/m1_features_gbm_seed0.pkl --data "$TEST" --prefix test --allow-test --out $OUT/m1_predictions.csv
+$PYTHON -m mirtar.predict --model $A/m3_complementarity_cnn_seed0.pkl --data "$TEST" --prefix test --allow-test --out $OUT/m3_predictions.csv
 for name in main m1 m3; do
   $PYTHON -m mirna_eval evaluate --predictions $OUT/${name}_predictions.csv --answers $OUT/answers.csv \
-      --threshold 0.5 --name "$name" --out $OUT/report_$name
+      --threshold 0.5 --allow-test --name "$name" --out $OUT/report_$name
 done

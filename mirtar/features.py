@@ -150,6 +150,8 @@ def pair_features(mirna: str, target: str) -> dict:
     f["glob_run_in_seed"] = int(end_i - longest + 1 <= 7 and end_i >= 1)
     f["glob_run_target_position"] = (TARGET_LENGTH - 1 - end_j) / (TARGET_LENGTH - 1)
     f["glob_runs_ge6"] = (runs_wc == 6).sum()
+    # best diagonal: only placements where miRNA and target overlap by at least 8 nt (a shorter edge
+    # overlap cannot hold a seed and is left out on purpose; see docs/experiments.md E3)
     traces = np.array([np.trace(wc, offset=d) for d in range(-(length - 8), SEED_OFFSETS - 1)])
     f["glob_best_diagonal_wc"] = traces.max()
     f["glob_best_diagonal_is_seed_register"] = int(np.argmax(traces) - (length - 8) == shift)

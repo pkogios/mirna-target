@@ -156,6 +156,19 @@ def test_threshold_is_never_selected_on_test_samples(tmp_path, data):
     assert code == 2
 
 
+def test_official_test_samples_are_refused_unless_explicitly_allowed(tmp_path, data):
+    labels, probabilities = data
+    ids = [f"test_{i}" for i in range(len(labels))]
+    pd.DataFrame({"sample_id": ids, "label": labels}).to_csv(tmp_path / "a.csv", index=False)
+    pd.DataFrame({"sample_id": ids, "probability": probabilities}).to_csv(tmp_path / "p.csv", index=False)
+    base = ["--answers", str(tmp_path / "a.csv"), "--n-boot", "20", "--no-plots"]
+    evaluate = ["evaluate", "--predictions", str(tmp_path / "p.csv"), *base]
+    compare = ["compare", "--predictions", f"m={tmp_path / 'p.csv'}", *base]
+    for command in (evaluate, compare):
+        assert main(command) == 2
+        assert main(command + ["--allow-test"]) == 0
+
+
 def test_order_of_rows_does_not_matter(tmp_path, data):
     labels, probabilities = data
     predictions, answers = write(tmp_path, labels, probabilities)

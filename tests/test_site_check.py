@@ -6,7 +6,7 @@ import pytest
 from mirtar import splits, train as train_script
 from mirtar.site_check import cv_scheme_table, validation_slice_table
 from mirtar.sites import similar_sites, site_group_ids, site_seen
-from test_pipeline import synthetic_pairs
+from mirtar.testing import synthetic_pairs
 
 RNG = np.random.default_rng(1)
 SITE = "".join(RNG.choice(list("ACGT"), 50))

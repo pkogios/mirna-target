@@ -1,9 +1,12 @@
 # Pairing-based models for miRNA-target prediction: gradient boosting on features, a cross-attention network and a base-pair-grid CNN
 
-*Author: Petros Kogios. DRAFT, individual part of the group report. Every number has a source in square brackets:
+*Author: Petros Kogios. Individual part of the group report. Every number has a source in square brackets:
 an experiment (E1-E9) of `docs/experiments.md`, a decision (D1-D13) of `docs/decisions.md`, or a file under
 `results/`. CV = 5-fold cross-validation inside the 6,512 training rows. All scores are ROC-AUC on the 1,628
-validation rows unless stated. The official test set has not been used.*
+validation rows unless stated. The official test set was never used in this repository; it was used once, on 2026-12-18, in the joint repository (Section 5).*
+
+*The final version of this report is `docs/report_petros.md` in the joint repository
+[vasiliskarouanas/miRNA-target-pairs](https://github.com/vasiliskarouanas/miRNA-target-pairs); this copy keeps the history of the individual repository.*
 
 ## 1. Approach
 
@@ -105,24 +108,48 @@ Two design choices come from the data. First, the 20% validation split is the on
 - **Seeds and clusters.** M3 on `group` and M2 have one seed only. The bootstrap resamples miRNAs, not miRNAs and
   sites together [E9, E8].
 - **The synthetic negatives.** Whatever the models learn is learned against negatives built from other miRNA
-  families' targets; performance on real unbound sites is not measured. Whether the official test set shares sites
-  or miRNAs with train is not known to us.
+  families' targets; performance on real unbound sites is not measured. The official test set shares practically no
+  site with train (0 of 1,018 rows have the same site, 5 a similar one), but 99.8% of its rows have a miRNA that is
+  also in train [NOTES 2026-12-18 of the joint repository].
 - **Our M1 scores 0.87 on the shared validation split while Vasilis's best model scores 0.78.** Both use the same
-  split and the same three input columns; we did not investigate the gap. A possible reason is the richer pairing
+  split and the same three input columns; we did not investigate the gap (on the test set it is smaller but remains:
+  0.8788 against 0.8283). A possible reason is the richer pairing
   features of M1 (best diagonal, pairing beyond the seed), but this was not tested.
 - `hpc/` (SLURM template) was never run.
 
 ## 5. Test results
 
-*To be filled after the joint test run.* Protocol, fixed before the run [README, D7, D9]: the main model is the mean
-of M1 and M3, M1 and M3 are reported next to it, every model fitted only on the training part, threshold 0.5,
-`scripts/final_test.sh` run once, after the frozen models are recorded with their hashes.
+The official test set was evaluated **once**, on 2026-12-18, in the joint repository, not in this one: Vasilis ran
+`python -m src.final_test --confirm` there on his computer. `scripts/final_test.sh` of this repository was never run.
+Every model was fitted only on the 6,512 train rows (M1 and M3 keep 676 of them back as the stopping set), with
+threshold 0.5 and model seed 0, and nothing was changed after the results. The main model was fixed before the run:
+the mean of M1 and M3, with M1 and M3 reported next to it [D7, D9; NOTES 2026-12-14 of the joint repository]. The test
+set has 1,018 rows, 48.6% of them positive.
+
+| Model | ROC-AUC [95%, resampling 202 miRNAs] | PR-AUC | Accuracy | F1 | Log loss |
+|---|---|---|---|---|---|
+| **mean of M1 and M3 (main)** | **0.8866** [0.859, 0.909] | **0.8929** | 0.8055 | 0.7967 | **0.4249** |
+| M1 | 0.8788 [0.853, 0.901] | 0.8861 | **0.8114** | **0.7979** | 0.4314 |
+| M3 | 0.8667 [0.835, 0.893] | 0.8745 | 0.7760 | 0.7683 | 0.4558 |
+| `xgb_AB_tuned` (Vasilis, for comparison) | 0.8283 [0.795, 0.856] | 0.8406 | 0.7475 | 0.7128 | 0.5070 |
+
+Source: `results/<model>/test_metrics.json` and NOTES 2026-12-18 of the joint repository.
+
+- The ranking is the same as in the site-grouped CV and on validation: the mean of M1 and M3, then M1, then M3. The mean
+  is about 0.058 ROC-AUC above `xgb_AB_tuned` (+0.0584 [0.039, 0.079], p = 0.0002, resampling miRNAs).
+- The test does not decide between the mean and M1: mean minus M1 is +0.0078 [-0.0005, +0.0154], p = 0.06, and M1 on its
+  own has the better accuracy and F1. M1 alone is a simpler alternative of comparable quality. M1 minus M3 is +0.0121
+  [-0.0028, +0.0304], p = 0.12, so the test does not say which representation is better either.
+- The test set looks like the site-grouped CV, not like the random validation split (no row has the same site as a train
+  row). The choice of the mean of M1 and M3 as the final predictor of the team, over `xgb_AB_tuned`, was not fixed in
+  advance; the main model of my part was.
+- The intervals resample miRNAs, not miRNAs and sites together.
 
 ## 6. Contribution
 
 *Petros Kogios (this part):* the three models and their feature, pairing and splitting code; the independent
 evaluator; the shortcut checks and the site-memorisation check; the ensemble; 76 tests; the experiment log and decision
-log. Reviewed by two independent AI reviewers over three rounds (Codex and Claude); their findings were fixed by me
+log. Reviewed by independent AI reviewers over three rounds; their findings were fixed by me
 and are listed in `docs/experiments.md` (E7) and `docs/decisions.md` (D10-D13).
 
 *Vasilis Karouanas:* to be written by him (his models, the leakage analysis that found the repeated sites, the

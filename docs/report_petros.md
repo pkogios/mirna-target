@@ -133,7 +133,7 @@ set has 1,018 rows, 48.6% of them positive.
 | M3 | 0.8667 [0.835, 0.893] | 0.8745 | 0.7760 | 0.7683 | 0.4558 |
 | `xgb_AB_tuned` (Vasilis, for comparison) | 0.8283 [0.795, 0.856] | 0.8406 | 0.7475 | 0.7128 | 0.5070 |
 
-Source: `results/<model>/test_metrics.json` and NOTES 2026-12-18 of the joint repository.
+Source (all in the joint repository): point estimates `results/<model>/test_metrics.json`; intervals `results/test_confidence/mirna_cluster/`; NOTES 2026-12-18.
 
 - The ranking is the same as in the site-grouped CV and on validation: the mean of M1 and M3, then M1, then M3. The mean
   is about 0.058 ROC-AUC above `xgb_AB_tuned` (+0.0584 [0.039, 0.079], p = 0.0002, resampling miRNAs).
@@ -149,7 +149,7 @@ Source: `results/<model>/test_metrics.json` and NOTES 2026-12-18 of the joint re
 
 *Petros Kogios (this part):* the three models and their feature, pairing and splitting code; the independent
 evaluator; the shortcut checks and the site-memorisation check; the ensemble; 76 tests; the experiment log and decision
-log. Reviewed by independent AI reviewers over three rounds; their findings were fixed by me
+log. Reviewed by two independent AI reviewers over three rounds (Codex and Claude); their findings were fixed by me
 and are listed in `docs/experiments.md` (E7) and `docs/decisions.md` (D10-D13).
 
 *Vasilis Karouanas:* to be written by him (his models, the leakage analysis that found the repeated sites, the
